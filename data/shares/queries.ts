@@ -54,7 +54,9 @@ export function useShareMessages() {
 /** The share as a PDF, printed by the server. */
 export function useSharePdf() {
   return useMutation({
-    mutationFn: async (req: PreviewRequest): Promise<Blob> => {
+    mutationFn: async (
+      req: PreviewRequest & { colorScheme?: "light" | "dark" }
+    ): Promise<Blob> => {
       const res = await post("/api/shares/pdf", req);
       if (!res.ok) return json<Blob>(res);
       return res.blob();

@@ -17,7 +17,11 @@ export async function POST(request: Request) {
       return fail("PDF isn't available on this machine.", 501);
     const page = await buildPage(req);
     if (page.tooBig) return fail(TOO_BIG, 413);
-    const pdf = await renderPdf(page.html);
+    const colorScheme = (read.body as { colorScheme?: unknown })?.colorScheme;
+    const pdf = await renderPdf(page.html, {
+      live: req.kind === "artifact",
+      colorScheme: colorScheme === "light" ? "light" : "dark",
+    });
     return new NextResponse(new Uint8Array(pdf), {
       headers: {
         "Content-Type": "application/pdf",
