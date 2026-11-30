@@ -2,6 +2,8 @@
 
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
+import { useTheme } from "next-themes";
+import { parseTheme } from "@/lib/theme-config";
 import {
   ChevronDown,
   Download,
@@ -48,11 +50,17 @@ export function useShareDownload(
   preview?: SharePreview | null
 ) {
   const pdf = useSharePdf();
+  const { resolvedTheme } = useTheme();
+  const colorScheme =
+    parseTheme(resolvedTheme ?? "dark").mode === "light" ? "light" : "dark";
   const fetchPreview = useSharePreview();
   const choose = async (format: ShareFormat) => {
     try {
       if (format === "pdf") {
-        save(await pdf.mutateAsync(request), fileName(title, "pdf"));
+        save(
+          await pdf.mutateAsync({ ...request, colorScheme }),
+          fileName(title, "pdf")
+        );
         return;
       }
       const p = preview ?? (await fetchPreview.mutateAsync(request));

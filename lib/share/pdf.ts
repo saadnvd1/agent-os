@@ -7,7 +7,9 @@
 
 import fs from "fs";
 import path from "path";
-import type { Browser, LaunchOptions } from "playwright";
+import type { Browser, LaunchOptions, Page } from "playwright";
+import { ARTIFACT_CSP } from "@/lib/artifacts/serve";
+import { allowedRequest } from "./pdfGuard";
 
 const IDLE_MS = 60_000;
 const RENDER_MS = 30_000;
@@ -32,6 +34,27 @@ pre,table,tr,.plan,.error,details.tool{break-inside:avoid-page}
 h1,h2,h3,h4{break-after:avoid}
 img{max-width:100%;break-inside:avoid}
 `;
+
+/**
+ * A live page prints as the preview shows it: screen media, its own colours
+ * and background. Only pagination is added. The paper margin is padding on
+ * the root, because Chromium leaves a real page margin unpainted (white).
+ */
+const LIVE_CSS = `
+@page{margin:0}
+html{padding:10mm;box-sizing:border-box;min-height:100vh;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+canvas,svg,figure,img,table,tr,pre{break-inside:avoid-page}
+`;
+
+// The preview's CSP without `sandbox` (a meta tag can't carry it).
+const LIVE_CSP = ARTIFACT_CSP.split("; ")
+  .filter((d) => !d.startsWith("sandbox") && !d.startsWith("frame-ancestors"))
+  .join("; ");
+
+// A4 at 96 dpi, so responsive charts size to the page they print on.
+const A4_VIEWPORT = { width: 794, height: 1123 };
+const MAX_REQUESTS = 200;
 
 /**
  * Playwright's headless shell, which `playwright install
@@ -117,29 +140,112 @@ const withPrint = (html: string) =>
     ? html.replace("</head>", () => `<style>${PRINT_CSS}</style></head>`)
     : `<style>${PRINT_CSS}</style>${html}`;
 
+const withLive = (html: string) => {
+  const head = `<meta http-equiv="Content-Security-Policy" content="${LIVE_CSP}"><style>${LIVE_CSS}</style>`;
+  return /<head(\s[^>]*)?>/i.test(html)
+    ? html.replace(/<head(\s[^>]*)?>/i, (m) => m + head)
+    : `${head}${html}`;
+};
+
+/** Waits until the layout holds still across two frames, with a ceiling. */
+async function settle(page: Page) {
+  await page.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
+  await page
+    .evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          const done = () => resolve();
+          setTimeout(done, 4000);
+          const size = () =>
+            `${document.documentElement.scrollHeight}x${document.documentElement.scrollWidth}`;
+          const frame = () => new Promise((r) => requestAnimationFrame(r));
+          (async () => {
+            await document.fonts?.ready;
+            let last = size();
+            let stable = 0;
+            while (stable < 2) {
+              await frame();
+              await new Promise((r) => setTimeout(r, 150));
+              const now = size();
+              stable = now === last ? stable + 1 : 0;
+              last = now;
+            }
+            done();
+          })();
+        })
+    )
+    .catch(() => {});
+}
+
+export interface PdfOptions {
+  /** Run the page's scripts and fetch its public https assets, as the preview does. */
+  live?: boolean;
+  /** The colour scheme the preview was showing; dark when unset. */
+  colorScheme?: "light" | "dark";
+}
+
 /** The page printed to an A4 PDF. */
-export async function renderPdf(html: string): Promise<Buffer> {
+export async function renderPdf(
+  html: string,
+  opts: PdfOptions = {}
+): Promise<Buffer> {
   const b = await getBrowser();
   if (idle) clearTimeout(idle);
+  const live = opts.live === true;
+  const scheme = live ? (opts.colorScheme ?? "dark") : "light";
   const ctx = await b.newContext({
-    javaScriptEnabled: false,
-    colorScheme: "light",
+    javaScriptEnabled: live,
+    colorScheme: scheme,
+    reducedMotion: live ? "reduce" : undefined,
+    viewport: live ? A4_VIEWPORT : undefined,
+    serviceWorkers: "block",
+    acceptDownloads: false,
   });
+  let timer: NodeJS.Timeout | undefined;
   try {
-    await ctx.setOffline(true);
+    await ctx.setOffline(!live);
+    if (live) {
+      let count = 0;
+      await ctx.route("**/*", async (route) => {
+        const req = route.request();
+        if (
+          ++count > MAX_REQUESTS ||
+          !(await allowedRequest(req.url(), req.method()))
+        )
+          return route.abort("blockedbyclient");
+        return route.continue();
+      });
+    }
     const page = await ctx.newPage();
     page.setDefaultTimeout(RENDER_MS);
-    await page.emulateMedia({ media: "print", colorScheme: "light" });
-    // "load" waits for images and fonts; scripts are off, so nothing runs after.
-    await page.setContent(withPrint(html), { waitUntil: "load" });
-    return Buffer.from(
-      await page.pdf({
-        format: "A4",
-        printBackground: true,
-        preferCSSPageSize: true,
-      })
-    );
+    await page.emulateMedia({
+      media: live ? "screen" : "print",
+      colorScheme: scheme,
+      reducedMotion: live ? "reduce" : undefined,
+    });
+    const work = (async () => {
+      await page.setContent(live ? withLive(html) : withPrint(html), {
+        waitUntil: "load",
+      });
+      if (live) await settle(page);
+      return Buffer.from(
+        await page.pdf({
+          format: "A4",
+          printBackground: true,
+          preferCSSPageSize: true,
+        })
+      );
+    })();
+    work.catch(() => {});
+    const limit = new Promise<never>((_, reject) => {
+      timer = setTimeout(
+        () => reject(new Error("The page took too long to print.")),
+        RENDER_MS + 5000
+      );
+    });
+    return await Promise.race([work, limit]);
   } finally {
+    clearTimeout(timer);
     await ctx.close().catch(() => {});
     idle = setTimeout(() => void closeBrowser(), IDLE_MS);
     idle.unref();
