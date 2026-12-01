@@ -87,6 +87,10 @@ comes back as a card in the chat (Esc or the
 x on the Fork pill keeps your text as a normal message). You can also just ask a
 session to fork or to do things in parallel.
 
+A fork has exactly its parent's permissions and access: it can write wherever the parent can, and
+runs under the parent's guards, with no limits of its own. It works in the parent's checkout unless
+asked to use its own (`--worktree`); `$AOS_SCRATCH` is a folder for its temp work.
+
 A message sent while the agent is working waits in a queue above the
 composer, kept on the server so a reload doesn't lose it, and goes when the
 turn ends, or as soon as the running step is moved to the background (the

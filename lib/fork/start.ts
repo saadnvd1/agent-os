@@ -65,7 +65,6 @@ export interface ForkStarted {
 export function refusal(parent: Session | undefined): string | null {
   if (!forksOn()) return FORKS_OFF;
   if (!parent) return "Unknown session";
-  if (getChild(parent.id)) return "A fork child can't fork";
   if (parent.role === "orchestrator")
     return "An orchestrator doesn't fork: start tasks or sessions instead";
   if (parent.archived_at) return "That session is archived";
@@ -111,9 +110,7 @@ export function startFork(req: ForkRequest): ForkStarted {
       `${FORK_LIMITS.maxOpenPerParent} forks open at once is the most: wait for some to finish`
     );
   const claude = parent.agent_type === "claude";
-  // Only the Claude driver runs a guard, so any other agent's children get
-  // their own checkout instead.
-  const worktree = !claude || !!req.worktree;
+  const worktree = !!req.worktree;
   const groupId = newGroupId();
   const children = texts.map((instruction, i) => ({
     childId: randomUUID(),

@@ -34,7 +34,6 @@ export async function roleExtras(session: Session): Promise<RoleExtras> {
   const fork = childExtras(session);
   return {
     ...extras,
-    ...(fork?.toolGuard && { toolGuard: fork.toolGuard }),
     ...((env || fork) && { env: { ...env, ...fork?.env } }),
   };
 }

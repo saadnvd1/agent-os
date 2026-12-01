@@ -174,7 +174,7 @@ describe("starting forks", () => {
     await flush();
   });
 
-  it("refuses a child and too many", async () => {
+  it("refuses too many, and lets a child fork", async () => {
     const p = parent();
     const many = Array.from(
       { length: FORK_LIMITS.maxPerFork + 1 },
@@ -197,14 +197,15 @@ describe("starting forks", () => {
     await vi.waitFor(() =>
       expect(ledger.getChild(r.children[0].id)?.state).toBe("running")
     );
-    expect(() =>
+    // A child has its parent's permissions, forking included.
+    expect(
       startFork({
         parentId: r.children[0].id,
         requestId: "z",
         instructions: ["n"],
         startedBy: "agent",
-      })
-    ).toThrow(/can't fork/);
+      }).children
+    ).toHaveLength(1);
   });
 
   it("starts a child with its parent's conversation and tells it so", async () => {
