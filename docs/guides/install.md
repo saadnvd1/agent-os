@@ -78,6 +78,13 @@ compiler for the native modules, and `wslu`, then prints the WSL next steps.
 The installer and the server both detect WSL the same way (the kernel
 release names Microsoft, or `WSL_DISTRO_NAME` is set).
 
+- **Start in your Linux home directory** with `wsl ~` instead of plain `wsl` (which opens in `/mnt/c/Users/<Name>`).
+- **Manual Node 22 & `pnpm`**: If you install via `npm install -g @saadnvd1/agent-os` instead of `install.sh`, use `nvm` to avoid `EACCES` permission errors (system/NodeSource installs require `sudo`). Enable `pnpm` before running `agent-os install`:
+  ```bash
+  corepack enable pnpm  # use sudo on system/NodeSource Node
+  pnpm -v               # triggers the one-time Corepack download
+  ```
+- **Check `systemd` before `agent-os setup`**: Run `ps -p 1 -o comm=`—it should return `systemd` (if it returns `init`, see **Start at login** below).
 - **Open it from Windows** at `http://localhost:3011`. WSL 2 forwards
   localhost to the distro by default, and the server's loopback address is
   what's forwarded. Use `localhost`, not `127.0.0.1`: passkeys only work on
