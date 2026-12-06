@@ -1,3 +1,4 @@
+import { claudeAuthMessage } from "../../agents/claude-auth-failure";
 import { randomUUID } from "crypto";
 import type { ChatCommand, ChatItem, DriverEvent } from "../events";
 import { clipOutput, toolDiff, toolTitle } from "../tools";
@@ -481,7 +482,9 @@ export class ClaudeMapper {
         item: {
           id: randomUUID(),
           kind: "error",
-          message: m.errors?.join("\n") || m.result || "The turn failed",
+          message: claudeAuthMessage(
+            m.errors?.join("\n") || m.result || "The turn failed"
+          ),
           createdAt: now(),
         },
       });

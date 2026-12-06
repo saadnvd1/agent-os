@@ -151,7 +151,7 @@ export function ProviderCard({
       {test.data && (
         <p
           className={cn(
-            "text-xs",
+            "text-xs whitespace-pre-line",
             test.data.ok
               ? "text-emerald-700 dark:text-emerald-400"
               : "text-destructive"

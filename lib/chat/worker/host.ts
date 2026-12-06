@@ -68,6 +68,7 @@ import { parseRateLimit, recordReadings } from "../../usage/rate-limits";
 import { compactContext } from "../compact-context";
 import { COMPACT_BRIEF, COMPACT_INSTRUCTIONS } from "../working-state";
 import { compactionDue, staleLabel, type Staleness } from "../stale";
+import { claudeAuthMessage } from "../../agents/claude-auth-failure";
 import type { WorkerCommand, WorkerEvent } from "./protocol";
 import {
   effectiveChatAccess,
@@ -524,7 +525,9 @@ export class ChatHost {
       this.record({
         id: `error-${Date.now()}`,
         kind: "error",
-        message: error instanceof Error ? error.message : String(error),
+        message: claudeAuthMessage(
+          error instanceof Error ? error.message : String(error)
+        ),
         createdAt: Date.now(),
       });
     } finally {

@@ -10,6 +10,12 @@ import type { ModelProvider } from "./providers";
 import { ANTHROPIC } from "./roles";
 import { redact, resolveSecret, type SecretCommand } from "./secrets";
 import os from "os";
+import {
+  claudeAuthMessage,
+  clearClaudeAuthFailure,
+  isClaudeAuthFailure,
+  noteClaudeAuthFailure,
+} from "../agents/claude-auth-failure";
 
 export interface ProviderTest {
   ok: boolean;
@@ -53,6 +59,7 @@ export async function testProvider(
         model: m,
         timeoutMs: 60_000,
       });
+      clearClaudeAuthFailure();
       return done(true, `${m} answered through the Claude login`);
     }
     if (!p.baseUrl || !p.auth) return done(false, "Set its base URL and key");
@@ -70,7 +77,12 @@ export async function testProvider(
       .replace(/[\u0000-\u001f\u007f-\u009f]/g, " ");
     return done(false, `HTTP ${res.status}: ${body}`);
   } catch (e) {
-    return done(false, e instanceof Error ? e.message : String(e));
+    const why = e instanceof Error ? e.message : String(e);
+    if (p.id === ANTHROPIC && isClaudeAuthFailure(why)) {
+      noteClaudeAuthFailure();
+      return done(false, claudeAuthMessage(why));
+    }
+    return done(false, why);
   }
 }
 
