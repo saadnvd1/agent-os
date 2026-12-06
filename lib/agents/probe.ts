@@ -14,6 +14,7 @@ import {
   type ProviderId,
 } from "../providers/registry";
 import { pathFor, resolveCli } from "./cli-path";
+import { CLAUDE_LOGIN_HINT, claudeAuthFailed } from "./claude-auth-failure";
 
 const run = promisify(execFile);
 const PROBE_MS = 15_000;
@@ -67,6 +68,9 @@ type AuthCheck = (
 // Claude Code keeps who is signed in under `oauthAccount` in its config, at
 // $CLAUDE_CONFIG_DIR/.claude.json, or ~/.claude.json without that variable.
 function claudeAuth(env: NodeJS.ProcessEnv): AgentAuth {
+  // Saved credentials can outlive their token: a call that just failed to
+  // sign in wins until one succeeds.
+  if (claudeAuthFailed()) return "needs-login";
   const dir = env.CLAUDE_CONFIG_DIR?.trim();
   const configDir = dir || home(".claude");
   const config = dir ? path.join(dir, ".claude.json") : home(".claude.json");
@@ -115,7 +119,7 @@ const kiroAuth: AuthCheck = (cli, env) =>
 const AUTH: Partial<Record<ProviderId, { check: AuthCheck; hint: string }>> = {
   claude: {
     check: (_cli, env) => claudeAuth(env),
-    hint: "Run `claude auth login` in a terminal",
+    hint: CLAUDE_LOGIN_HINT,
   },
   codex: {
     // Exits 0 signed in, 1 not.
