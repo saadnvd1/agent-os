@@ -199,8 +199,12 @@ input box is back on screen.
 ## Machine load
 
 The dot in the sidebar header is the machine's load: green, amber (load
-over 1.5 per core, or memory pressure warning) or red (over 3 per core, or
-critical pressure), with some slack before it drops back. Tap it for the
+over 1.5 per core with the CPUs at least 50% busy, or memory pressure warning)
+or red (over 3 per core with the CPUs at least 80% busy, or critical
+pressure), with some slack before it drops back. A high load average alone
+never counts: it also includes threads waiting on disk and bursts of
+short-lived processes, so the monitor checks real CPU use over the last
+sample too. Tap it for the
 numbers and the sessions using the most CPU; a busy session's row shows its
 own share ("3.1 cores · 4.2 GB"), summed over its terminal's process tree
 from one `ps` every 30 seconds.

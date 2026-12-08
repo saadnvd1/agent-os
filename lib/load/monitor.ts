@@ -7,6 +7,7 @@ import { db } from "../db";
 import { publishLoad } from "../status/hub";
 import { LoadAlarm } from "./alarm";
 import { HeavyRegistry, type HeavyRun } from "./heavy";
+import { sampleCpuBusy } from "./cpu";
 import { nextLevel, type LoadLevel, type Pressure } from "./level";
 import { readPressure } from "./pressure";
 import type { Usage } from "./usage";
@@ -93,9 +94,10 @@ function topSessions(): SessionLoad[] {
 async function sample(): Promise<void> {
   const cores = os.cpus().length || 1;
   const load1 = os.loadavg()[0];
+  const cpuBusy = sampleCpuBusy();
   const pressure = await readPressure();
   const prev = state.level;
-  const level = nextLevel(prev ?? "green", load1 / cores, pressure);
+  const level = nextLevel(prev ?? "green", load1 / cores, pressure, cpuBusy);
   state.level = level;
   const t = Date.now();
   const wasOpen = gateOpen(LOCAL, prev, t);
