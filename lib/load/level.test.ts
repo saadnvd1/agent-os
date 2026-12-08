@@ -9,15 +9,24 @@ import {
 
 const walk = (start: LoadLevel, perCore: number[]) =>
   perCore.reduce<LoadLevel[]>(
-    (seen, x) => [...seen, nextLevel(seen.at(-1) ?? start, x, "normal")],
+    (seen, x) => [...seen, nextLevel(seen.at(-1) ?? start, x, "normal", 0.95)],
     []
   );
 
 describe("load levels", () => {
   it("goes amber over 1.5 per core and red over 3", () => {
     expect(nextLevel("green", 1.4, "normal")).toBe("green");
-    expect(nextLevel("green", 1.6, "normal")).toBe("amber");
-    expect(nextLevel("green", 3.1, null)).toBe("red");
+    expect(nextLevel("green", 1.6, "normal", 0.9)).toBe("amber");
+    expect(nextLevel("green", 3.1, null, 0.9)).toBe("red");
+  });
+
+  it("never goes red or amber on load alone", () => {
+    expect(nextLevel("green", 6, "normal", 0.05)).toBe("green");
+    expect(nextLevel("green", 6, "normal", null)).toBe("green");
+    expect(nextLevel("red", 6, "normal", 0.1)).toBe("green");
+    expect(nextLevel("green", 6, "normal", 0.6)).toBe("amber");
+    expect(nextLevel("green", 6, "normal", 0.85)).toBe("red");
+    expect(nextLevel("green", 0.3, "normal", 1)).toBe("green");
   });
 
   it("holds a level until the load is well below its line", () => {
