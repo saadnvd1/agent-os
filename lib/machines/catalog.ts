@@ -17,7 +17,17 @@ import {
 import type { ChatModel } from "../chat/events";
 import { ollamaModels } from "./ollama";
 import { recentPicks } from "./recent";
-import type { CatalogAgent, MachineCatalog, OllamaEntry } from "./types";
+import { modelCatalog, unconfiguredChoices } from "../models/catalog";
+import { resolveRole } from "../models/resolve";
+import { ANTHROPIC } from "../models/roles";
+import { getProject } from "../projects";
+import { routedClaudeModels } from "./routed-models";
+import type {
+  CatalogAgent,
+  CatalogModel,
+  MachineCatalog,
+  OllamaEntry,
+} from "./types";
 
 const DISCOVER_MS = 6000;
 // Agents that can run a model served by Ollama, in the order to prefer them.
@@ -56,6 +66,36 @@ async function discover(agent: string): Promise<ChatModel[]> {
   ]);
 }
 
+// The Claude models of Settings → Models' other providers, and the one new
+// Claude sessions here default to: the workspace's interactive model when it
+// routes to one of them, else Claude Code's own default.
+function routedClaude(projectId: string | null): {
+  models: CatalogModel[];
+  defaultModel: string | null;
+} {
+  let models: CatalogModel[];
+  try {
+    models = routedClaudeModels([...modelCatalog(), ...unconfiguredChoices()]);
+  } catch {
+    return { models: [], defaultModel: null };
+  }
+  let defaultModel: string | null = null;
+  try {
+    const project = projectId ? getProject(projectId) : undefined;
+    // As a start with no model picked resolves it (lib/sessions/launch).
+    const routed = resolveRole("interactive", {
+      workspaceId: project?.workspace_id ?? null,
+    });
+    const hit =
+      routed.provider.id !== ANTHROPIC &&
+      models.find((m) => m.value === routed.ref && !m.disabled);
+    if (hit) defaultModel = hit.value;
+  } catch {
+    // A role whose provider can't be used falls back to Claude's default.
+  }
+  return { models, defaultModel };
+}
+
 export async function machineCatalog(
   projectId: string | null = null
 ): Promise<MachineCatalog> {
@@ -77,18 +117,25 @@ export async function machineCatalog(
       }
     })
   );
+  const routed = routedClaude(projectId);
   const agents: CatalogAgent[] = AGENT_OPTIONS.filter(
     (a) => !getProviderDefinition(a.value)?.legacy || probes[a.value]?.installed
   ).map((a) => {
     const base = getModelOptions(a.value);
+    const claude = a.value === "claude";
     return {
       agent: a.value,
       label: a.label,
       installed: probes[a.value]?.installed ?? false,
       auth: probes[a.value]?.auth ?? "unknown",
       hint: probes[a.value]?.hint ?? null,
-      models: [...base, ...(found[a.value] ?? [])],
-      defaultModel: getDefaultModelForAgent(a.value),
+      models: [
+        ...base,
+        ...(found[a.value] ?? []),
+        ...(claude ? routed.models : []),
+      ],
+      defaultModel:
+        (claude && routed.defaultModel) || getDefaultModelForAgent(a.value),
       taskBlocked: a.value === "claude" ? null : TASK_REMOTE_REASON,
       modelsError: errors[a.value] ?? null,
     };

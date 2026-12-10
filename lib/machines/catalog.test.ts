@@ -21,7 +21,20 @@ vi.mock("../chat/discovered-models", () => ({
 vi.mock("./ollama", () => ({ ollamaModels: async () => tags.value }));
 
 import { getDb } from "@/lib/db";
+import { setModelSettings, setWorkspaceModels } from "../models/config";
+import { createWorkspace, setProjectWorkspace } from "../workspaces";
 import { machineCatalog, ollamaRunner } from "./catalog";
+
+const omniroute = {
+  id: "omniroute",
+  label: "OmniRoute (local)",
+  api: "anthropic" as const,
+  baseUrl: "https://omniroute.example.test",
+  auth: { kind: "env" as const, name: "OMNIROUTE_API_KEY" },
+  authHeader: "bearer" as const,
+  models: ["agy/claude-sonnet-5-5-medium", "auto/coding"],
+  enabled: true,
+};
 
 beforeEach(() => {
   probes.value = {
@@ -69,6 +82,57 @@ describe("machineCatalog", () => {
     expect((await machineCatalog()).recent).toEqual([]);
     getDb().prepare(`DELETE FROM sessions WHERE id = 'cat-recent'`).run();
     getDb().prepare(`DELETE FROM projects WHERE id = 'cat-proj'`).run();
+  });
+
+  it("lists other providers' models under Claude, and a workspace's routed default", async () => {
+    getDb().prepare(`DELETE FROM settings WHERE key LIKE 'models%'`).run();
+    setModelSettings({ providers: [omniroute] });
+    const claude = async (project?: string) =>
+      (await machineCatalog(project ?? null)).agents.find(
+        (a) => a.agent === "claude"
+      )!;
+    const plain = await claude();
+    expect(plain.models).toContainEqual(
+      expect.objectContaining({
+        value: "omniroute/auto/coding",
+        label: "auto/coding",
+        group: "OmniRoute (local)",
+      })
+    );
+    // Presets that are off are listed greyed, with why.
+    expect(
+      plain.models.find((m) => m.value === "deepseek/deepseek-flash")?.disabled
+    ).toMatch(/turned off/);
+    expect(plain.defaultModel).toBe("opus");
+
+    const w = createWorkspace("Trading");
+    getDb()
+      .prepare(
+        `INSERT INTO projects (id, name, working_directory) VALUES ('cat-routed', 'cat-routed', '/tmp')`
+      )
+      .run();
+    setProjectWorkspace("cat-routed", w.id);
+    setWorkspaceModels(w.id, {
+      roles: { interactive: "omniroute/agy/claude-sonnet-5-5-medium" },
+    });
+    expect((await claude("cat-routed")).defaultModel).toBe(
+      "omniroute/agy/claude-sonnet-5-5-medium"
+    );
+    expect((await claude()).defaultModel).toBe("opus");
+
+    // A routed session is offered again by its ref.
+    getDb()
+      .prepare(
+        `INSERT INTO sessions (id, name, tmux_name, working_directory, project_id, agent_type, model, model_provider)
+         VALUES ('cat-routed-s', 'r', 'r', '/tmp', 'cat-routed', 'claude', 'auto/coding', 'omniroute')`
+      )
+      .run();
+    expect((await machineCatalog("cat-routed")).recent).toEqual([
+      { agent: "claude", model: "omniroute/auto/coding" },
+    ]);
+    getDb().prepare(`DELETE FROM sessions WHERE id = 'cat-routed-s'`).run();
+    getDb().prepare(`DELETE FROM projects WHERE id = 'cat-routed'`).run();
+    getDb().prepare(`DELETE FROM settings WHERE key LIKE 'models%'`).run();
   });
 
   it("keeps the fixed list and says why when discovery fails", async () => {

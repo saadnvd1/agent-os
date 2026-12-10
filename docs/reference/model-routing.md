@@ -82,8 +82,12 @@ the models, and Claude Code's opus/sonnet/haiku tiers mapped to them so
 subagents and background calls stay on that provider. DeepSeek
 (`https://api.deepseek.com/anthropic`) and Z.ai GLM
 (`https://api.z.ai/api/anthropic`) ship as presets, off until given a key.
-Claude stays the default: another provider runs only where a role or a task
-picks it. If a role's provider is turned off or its key can't be read,
+Claude stays the default: another provider runs only where a role, a task
+or a session's model picks it. The new-session form lists each provider's
+models under Claude by their full `provider/model` name (greyed, with why,
+when the provider is off or its server isn't answering); one picked there
+runs as a chat on that provider. In a workspace whose **Interactive
+sessions** role names one of them, a new Claude session starts on it. If a role's provider is turned off or its key can't be read,
 helper runs, reviews and the orchestrator fall back to the role's default
 rather than fail. **Test provider** sends one tiny request and says whether it
 answered. Changing models, providers or the test runs only from this machine

@@ -7,7 +7,7 @@ import { seedWorkspace } from "../orchestrator/testing";
 import { savedModelSettings, setModelSettings } from "../models/config";
 import { PROVIDER_PRESETS } from "../models/providers";
 import { setComposerModel } from "../models/session-model";
-import { roleComposerModels } from "./role-models";
+import { composerPicked, roleComposerModels } from "./role-models";
 import type { ChatModel } from "./events";
 
 const row = (id: string) =>
@@ -77,14 +77,55 @@ describe("an analyst's composer model list", () => {
     expect(by("pi/local/qwen3").disabled).toMatch(/Pi/);
   });
 
-  it("leaves every other session's own list alone", () => {
+  it("leaves a non-Claude or other machine's session's own list alone", () => {
+    const { app } = seedWorkspace();
+    const codex = row(session(app.id, { agent_type: "codex", model: "x" }));
+    expect(roleComposerModels(codex, claudeOwn)).toBe(claudeOwn);
+    const elsewhere = row(
+      session(app.id, { agent_type: "claude", model: "opus", host_id: "mini" })
+    );
+    expect(roleComposerModels(elsewhere, claudeOwn)).toBe(claudeOwn);
+  });
+});
+
+describe("a Claude chat's composer model list", () => {
+  it("keeps Claude Code's own models, then adds other providers' by ref", () => {
     const { app } = seedWorkspace();
     for (const agent_role of ["developer", null]) {
       const s = row(
         session(app.id, { agent_role, agent_type: "claude", model: "opus" })
       );
-      expect(roleComposerModels(s, claudeOwn)).toBe(claudeOwn);
+      const list = roleComposerModels(s, claudeOwn);
+      expect(list.slice(0, 2)).toEqual(claudeOwn);
+      expect(list).toContainEqual(
+        expect.objectContaining({
+          value: "deepseek/deepseek-flash",
+          description: "DeepSeek",
+        })
+      );
+      expect(list.find((m) => m.value === "zai/glm-5.3")?.disabled).toMatch(
+        /turned off/
+      );
+      // Pi's models run on another agent, never in a Claude chat.
+      expect(list.some((m) => m.value.startsWith("pi/"))).toBe(false);
+      expect(composerPicked(s, claudeOwn, list, "opus")).toBe("opus");
     }
+  });
+
+  it("moves a plain Claude chat onto another provider and back", async () => {
+    const { app } = seedWorkspace();
+    const id = session(app.id, { agent_type: "claude", model: "opus" });
+    await setComposerModel(id, "deepseek/deepseek-flash");
+    expect(row(id)).toMatchObject({
+      model: "deepseek-flash",
+      model_provider: "deepseek",
+    });
+    const list = roleComposerModels(row(id), claudeOwn);
+    expect(composerPicked(row(id), claudeOwn, list, "deepseek-flash")).toBe(
+      "deepseek/deepseek-flash"
+    );
+    await setComposerModel(id, "opus");
+    expect(row(id)).toMatchObject({ model: "opus", model_provider: null });
   });
 });
 

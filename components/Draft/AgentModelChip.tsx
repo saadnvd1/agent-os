@@ -1,10 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Bot } from "lucide-react";
 import type { Draft } from "@/lib/drafts";
 import { AGENT_OPTIONS, agentLabel } from "@/lib/agent-options";
-import { resolveModelForAgent } from "@/lib/model-catalog";
+import {
+  getDefaultModelForAgent,
+  resolveModelForAgent,
+} from "@/lib/model-catalog";
 import { useMachineCatalog } from "@/data/machines";
 import { catalogBlocker, usableAgent } from "./catalogBlocker";
 import { ChipItem, ChipMenu, ChipTrigger } from "./Chip";
@@ -29,21 +32,35 @@ export function AgentModelChip({
   const catalog = data?.catalog ?? null;
   const [open, setOpen] = useState(false);
 
+  // The draft whose starting model was already settled: once per draft, so
+  // a model picked afterwards is never changed back.
+  const settled = useRef<string | null>(null);
+
   // The machine changed under the draft: move to an agent it has.
   useEffect(() => {
     if (!catalog) return;
+    const first = settled.current !== draft.id;
+    settled.current = draft.id;
     const other = usableAgent(catalog, draft.agentType);
     if (other) onChange({ agentType: other.agent, model: other.defaultModel });
     else {
       const mine = catalog.agents.find((a) => a.agent === draft.agentType);
-      if (
+      const usable = (v: string) =>
+        mine?.models.some((m) => m.value === v && !m.disabled);
+      if (mine && !mine.modelsError && !usable(draft.model))
+        onChange({ model: mine.defaultModel });
+      // A new draft on the agent's built-in default starts on the machine's
+      // instead: the workspace's routed model (OmniRoute, say) when it has one.
+      else if (
         mine &&
-        !mine.modelsError &&
-        !mine.models.some((m) => m.value === draft.model)
+        first &&
+        draft.model === getDefaultModelForAgent(draft.agentType) &&
+        mine.defaultModel !== draft.model &&
+        usable(mine.defaultModel)
       )
         onChange({ model: mine.defaultModel });
     }
-  }, [catalog, draft.agentType, draft.model, onChange]);
+  }, [catalog, draft.id, draft.agentType, draft.model, onChange]);
 
   const current = catalog?.agents.find((a) => a.agent === draft.agentType);
   const model = current?.models.find((m) => m.value === draft.model);

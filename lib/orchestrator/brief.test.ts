@@ -30,3 +30,25 @@ describe("the orchestrator brief", () => {
     expect(brief("Saad")).toContain("hand Saad only what is");
   });
 });
+
+describe("other providers' models in the brief", () => {
+  it("lists them by ref so the owner can ask for one by name", () => {
+    const text = orchestratorBrief({
+      workspace: "w",
+      projects: [],
+      providers: [
+        {
+          label: "OmniRoute · Antigravity",
+          refs: ["omniroute/agy/gemini-4-neon-low"],
+        },
+      ],
+    });
+    expect(text).toContain("## Other providers' models");
+    expect(text).toContain(
+      "- OmniRoute · Antigravity: `omniroute/agy/gemini-4-neon-low`"
+    );
+    expect(orchestratorBrief({ workspace: "w", projects: [] })).not.toContain(
+      "Other providers"
+    );
+  });
+});
