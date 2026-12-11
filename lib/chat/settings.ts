@@ -10,7 +10,7 @@ import { db, type Session } from "../db";
 import { agentEnv } from "../agents/launch";
 import { modelDisplayName, resolveModelForAgent } from "../model-catalog";
 import { chatDriverFor } from "./drivers";
-import { composerModelValue, roleComposerModels } from "./role-models";
+import { composerPicked, roleComposerModels } from "./role-models";
 import {
   CHAT_ACCESS,
   type ChatAccess,
@@ -79,8 +79,12 @@ export function emitCapabilities(session: Session, listener?: Listener): void {
   const caps = registry.caps.get(capsKey(session));
   if (!caps) return;
   const models = roleComposerModels(session, caps.models);
-  const model =
-    models === caps.models ? chatModel(session) : composerModelValue(session);
+  const model = composerPicked(
+    session,
+    caps.models,
+    models,
+    chatModel(session)
+  );
   const m: ChatServerMessage = {
     type: "capabilities",
     commands: visibleCommands(caps),

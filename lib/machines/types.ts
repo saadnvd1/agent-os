@@ -11,6 +11,8 @@ export interface CatalogModel {
   note?: string;
   /** What it is listed under, e.g. the provider that serves it. */
   group?: string;
+  /** Why it can't be picked now; listed greyed with this. */
+  disabled?: string;
 }
 
 export interface CatalogAgent {

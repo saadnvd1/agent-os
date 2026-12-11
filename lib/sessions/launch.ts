@@ -291,8 +291,14 @@ async function launch(input: LaunchInput, id: string): Promise<Launched> {
   // Claude with no model picked runs on the interactive role's, here; on
   // another provider only as a chat, whose worker carries its endpoint.
   const role = input.startedBy ? "implement" : "interactive";
-  // An orchestrator's explicit model is validated like a task's.
-  const picked = input.startedBy ? parseOverride(input.model) : null;
+  // An orchestrator's explicit model is validated like a task's, and so is
+  // a Claude session's "provider/model" from the new-session form: a model
+  // of another provider in Settings → Models, never read as a Claude alias.
+  const picked =
+    input.startedBy ||
+    (!roleStart && agentType === "claude" && input.model?.includes("/"))
+      ? parseOverride(input.model)
+      : null;
   if (picked && typeof picked !== "string")
     throw new Error(`model: a session takes one "provider/model"`);
   const routed = roleStart

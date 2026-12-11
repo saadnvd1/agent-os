@@ -15,7 +15,8 @@ export function lastPick(catalog: MachineCatalog): LastPick | null {
   for (const r of catalog.recent) {
     const agent = catalog.agents.find((a) => a.agent === r.agent);
     const model = agent?.models.find((m) => m.value === r.model);
-    if (agent && model && !catalogBlocker(agent)) return { agent, model };
+    if (agent && model && !model.disabled && !catalogBlocker(agent))
+      return { agent, model };
   }
   return null;
 }

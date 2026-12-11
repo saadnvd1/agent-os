@@ -11,6 +11,9 @@ import { buildDigest } from "./digest";
 import { fullAccessOn } from "./full-access";
 import { ownerName } from "../owner";
 import { ownerInPrompt } from "../owner-label";
+import { modelCatalog } from "../models/catalog";
+import { ANTHROPIC } from "../models/roles";
+import { routedBlock } from "../machines/routed-models";
 
 const BRAKES_ON = `Starting work (\`start_task\`, \`start_session\`, \`stack\`) is braked: at most a set number of sessions running in this workspace (4 by default), at most a set number of starts an hour (6 by default), and nothing new once the account's usage window would run out before it resets, or isn't being sampled and was near its cap when last seen. Each card of a stack you start counts as a start of its own; a braked card waits in the stack. A brake refuses the start with its reason and writes one note; running work carries on. Don't retry a braked start in a loop: carry on with reviews, answers and merges, and start again when a later event gives you reason to.`;
 
@@ -188,9 +191,60 @@ function projectLine(p: BriefProject): string {
   return `- ${p.name}: \`${p.path}\` (default branch ${p.defaultBranch}${board}, tier ${p.tier ?? "production"})`;
 }
 
+// The models of Settings → Models' other providers, by provider: refs to
+// pass as model when the owner names one ("Gemini Neon", "auto/coding").
+export interface BriefProvider {
+  label: string;
+  refs: string[];
+}
+
+export function providerModels(): BriefProvider[] {
+  const by = new Map<string, string[]>();
+  try {
+    for (const c of modelCatalog())
+      if (
+        c.agent === "claude" &&
+        !c.ref.startsWith(`${ANTHROPIC}/`) &&
+        !routedBlock(c)
+      )
+        by.set(c.group, [...(by.get(c.group) ?? []), c.ref]);
+  } catch {
+    return [];
+  }
+  return [...by].map(([label, refs]) => ({ label, refs }));
+}
+
+// Refs and labels are settings text that lands in the orchestrator's system
+// prompt: keep refs to a model-id charset and labels to one plain line, so
+// neither can break out of its code span or start a section of its own.
+const SAFE_REF = /^[\w.:/@+-]{1,200}$/;
+const safeLabel = (s: string) =>
+  s
+    .replace(/[`\r\n#<>]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 80);
+
+const providersSection = (input: BriefProvider[], who: string) => {
+  const list = input
+    .map((p) => ({
+      label: safeLabel(p.label),
+      refs: p.refs.filter((r) => SAFE_REF.test(r)),
+    }))
+    .filter((p) => p.label && p.refs.length);
+  return list.length
+    ? `## Other providers' models
+
+Besides Claude's own, these run on Claude Code through providers ${who} set up in Settings → Models. When ${who} names one (by its full ref, or a name in it such as "gemini neon" or "sonnet medium"), pass its ref as \`model\` to \`start_session\` or \`start_task\`; it runs as a chat, not a terminal. If a name matches several, pick the plainest (a "medium" or "low" tier) and say which you used.
+${list.map((p) => `- ${p.label}: ${p.refs.map((r) => `\`${r}\``).join(", ")}`).join("\n")}`
+    : "";
+};
+
 export function orchestratorBrief(input: {
   workspace: string;
   projects: BriefProject[];
+  // Other providers' models the owner may ask for by name.
+  providers?: BriefProvider[];
   // The startup digest (./digest), last.
   digest?: string;
   // Orchestrator full access (full-access.ts) is on for this workspace.
@@ -207,6 +261,7 @@ export function orchestratorBrief(input: {
     `## Projects\n\n${projects}`,
     rules(input.fullAccess ?? false, who),
     tools(input.fullAccess ?? false, who),
+    providersSection(input.providers ?? [], who),
     input.digest,
   ]
     .filter(Boolean)
@@ -244,5 +299,6 @@ export async function loadOrchestratorBrief(session: Session): Promise<string> {
     digest: buildDigest(workspaceId),
     fullAccess: fullAccessOn(workspaceId),
     owner: ownerName(),
+    providers: providerModels(),
   });
 }

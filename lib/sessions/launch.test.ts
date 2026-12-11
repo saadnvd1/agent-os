@@ -31,6 +31,7 @@ vi.mock("../chat/discovered-models", () => ({
 import { db, insertSessionRow, type Session } from "../db";
 import { createProject } from "../projects";
 import { createWorkspace, setProjectWorkspace } from "../workspaces";
+import { setModelSettings } from "../models/config";
 import { listQueue } from "../chat/queued";
 import { saveItem } from "../chat/store";
 import type { ChatItem } from "../chat/events";
@@ -182,6 +183,59 @@ describe("launchSession (a draft's first send)", () => {
       start({ review: "anthropic/claude-opus-5-5" })
     ).rejects.toThrow();
     await expect(start("deepseek/deepseek-v4-pro")).rejects.toThrow();
+  });
+
+  it("runs a Claude chat picked on another provider there, and refuses it in a terminal", async () => {
+    db.prepare(`DELETE FROM settings WHERE key LIKE 'models%'`).run();
+    setModelSettings({
+      providers: [
+        {
+          id: "omniroute",
+          label: "OmniRoute (local)",
+          api: "anthropic",
+          baseUrl: "https://omniroute.example.test",
+          auth: { kind: "env", name: "OMNIROUTE_API_KEY" },
+          authHeader: "bearer",
+          models: ["agy/claude-sonnet-5-5-medium"],
+          enabled: true,
+        },
+      ],
+    });
+    const chat = await launchSession({
+      agentType: "claude",
+      prompt: "e",
+      access: "ask",
+      model: "omniroute/agy/claude-sonnet-5-5-medium",
+    });
+    expect(row(chat.session.id)).toMatchObject({
+      view: "chat",
+      model: "agy/claude-sonnet-5-5-medium",
+      model_provider: "omniroute",
+    });
+    await expect(
+      launchSession({
+        agentType: "claude",
+        view: "terminal",
+        model: "omniroute/agy/claude-sonnet-5-5-medium",
+      })
+    ).rejects.toThrow(/only as a chat/);
+    // A provider that isn't on is refused, not run on Claude instead.
+    await expect(
+      launchSession({
+        agentType: "claude",
+        prompt: "f",
+        model: "deepseek/deepseek-v4-pro",
+      })
+    ).rejects.toThrow();
+    // A plain alias is still Claude's own.
+    const opus = await launchSession({
+      agentType: "claude",
+      prompt: "g",
+      model: "opus",
+    });
+    expect(row(opus.session.id).model_provider ?? null).toBeNull();
+    db.prepare(`DELETE FROM settings WHERE key LIKE 'models%'`).run();
+    await until(() => sent.length === 2);
   });
 
   it("makes one session for a repeated key, even while the first is starting", async () => {
