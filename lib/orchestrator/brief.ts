@@ -214,13 +214,31 @@ export function providerModels(): BriefProvider[] {
   return [...by].map(([label, refs]) => ({ label, refs }));
 }
 
-const providersSection = (list: BriefProvider[], who: string) =>
-  list.length
+// Refs and labels are settings text that lands in the orchestrator's system
+// prompt: keep refs to a model-id charset and labels to one plain line, so
+// neither can break out of its code span or start a section of its own.
+const SAFE_REF = /^[\w.:/@+-]{1,200}$/;
+const safeLabel = (s: string) =>
+  s
+    .replace(/[`\r\n#<>]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 80);
+
+const providersSection = (input: BriefProvider[], who: string) => {
+  const list = input
+    .map((p) => ({
+      label: safeLabel(p.label),
+      refs: p.refs.filter((r) => SAFE_REF.test(r)),
+    }))
+    .filter((p) => p.label && p.refs.length);
+  return list.length
     ? `## Other providers' models
 
 Besides Claude's own, these run on Claude Code through providers ${who} set up in Settings → Models. When ${who} names one (by its full ref, or a name in it such as "gemini neon" or "sonnet medium"), pass its ref as \`model\` to \`start_session\` or \`start_task\`; it runs as a chat, not a terminal. If a name matches several, pick the plainest (a "medium" or "low" tier) and say which you used.
 ${list.map((p) => `- ${p.label}: ${p.refs.map((r) => `\`${r}\``).join(", ")}`).join("\n")}`
     : "";
+};
 
 export function orchestratorBrief(input: {
   workspace: string;
