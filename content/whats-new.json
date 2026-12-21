@@ -2167,6 +2167,110 @@
       "area": "Done shelf",
       "text": "Finishing a task in a project with no GitHub remote no longer gets refused.",
       "url": "https://github.com/saadnvd1/agent-os/pull/605"
+    },
+    {
+      "id": 606,
+      "date": "2026-11-13",
+      "kind": "fixed",
+      "area": "Sessions",
+      "text": "Done, Archive and Restore messages now disappear when the item they refer to is removed from the list.",
+      "url": "https://github.com/saadnvd1/agent-os/pull/606"
+    },
+    {
+      "id": 612,
+      "date": "2026-11-20",
+      "kind": "new",
+      "area": "Chat",
+      "text": "Each session now has its own scratch notes, opened from the notebook button beside the chat and saved as you type.",
+      "url": "https://github.com/saadnvd1/agent-os/pull/612"
+    },
+    {
+      "id": 613,
+      "date": "2026-11-20",
+      "kind": "fixed",
+      "area": "AgentOS",
+      "text": "Workspaces whose orchestrator has already started sessions can now be deleted.",
+      "url": "https://github.com/saadnvd1/agent-os/pull/613"
+    },
+    {
+      "id": 614,
+      "date": "2026-11-23",
+      "kind": "fixed",
+      "area": "AgentOS",
+      "text": "Finished tasks now release their file claims and stop any dev servers they left running.",
+      "url": "https://github.com/saadnvd1/agent-os/pull/614"
+    },
+    {
+      "id": 616,
+      "date": "2026-11-24",
+      "kind": "fixed",
+      "area": "AgentOS",
+      "text": "Marking a fork as done now removes it from its parent, where before it stayed put.",
+      "url": "https://github.com/saadnvd1/agent-os/pull/616"
+    },
+    {
+      "id": 617,
+      "date": "2026-11-24",
+      "kind": "new",
+      "area": "Chat",
+      "text": "Press the Up arrow in an empty message box to pull your last queued message back and edit it.",
+      "url": "https://github.com/saadnvd1/agent-os/pull/617"
+    },
+    {
+      "id": 623,
+      "date": "2026-11-26",
+      "kind": "improved",
+      "area": "AgentOS",
+      "text": "Installing from npm now starts AgentOS and opens it for you, tells you what to run next, and explains any install error with the command to fix it.",
+      "url": "https://github.com/saadnvd1/agent-os/pull/623"
+    },
+    {
+      "id": 627,
+      "date": "2026-11-26",
+      "kind": "fixed",
+      "area": "AgentOS",
+      "text": "Updating from Settings no longer fails for some installs, and when an update does fail it now shows which step failed and why.",
+      "url": "https://github.com/saadnvd1/agent-os/pull/627"
+    },
+    {
+      "id": 630,
+      "date": "2026-11-30",
+      "kind": "fixed",
+      "area": "Sharing",
+      "text": "Downloading an artifact as a PDF now keeps its charts, bars and colours the way they look in the preview.",
+      "url": "https://github.com/saadnvd1/agent-os/pull/630"
+    },
+    {
+      "id": 632,
+      "date": "2026-12-01",
+      "kind": "improved",
+      "area": "AgentOS",
+      "text": "Background copies of a session now have all the same permissions as the session that started them.",
+      "url": "https://github.com/saadnvd1/agent-os/pull/632"
+    },
+    {
+      "id": 642,
+      "date": "2026-12-06",
+      "kind": "fixed",
+      "area": "AgentOS",
+      "text": "When your Claude sign-in has expired, AgentOS now tells you to run `claude auth login` instead of showing a raw error.",
+      "url": "https://github.com/saadnvd1/agent-os/pull/642"
+    },
+    {
+      "id": 644,
+      "date": "2026-12-07",
+      "kind": "fixed",
+      "area": "AgentOS",
+      "text": "The machine load indicator no longer turns red when the processor is mostly idle.",
+      "url": "https://github.com/saadnvd1/agent-os/pull/644"
+    },
+    {
+      "id": 645,
+      "date": "2026-12-11",
+      "kind": "new",
+      "area": "Models",
+      "text": "You can now choose models from other providers when starting a new session or chat.",
+      "url": "https://github.com/saadnvd1/agent-os/pull/645"
     }
   ]
 }
