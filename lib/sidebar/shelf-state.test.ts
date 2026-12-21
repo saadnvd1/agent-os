@@ -96,23 +96,26 @@ describe("touchActive", () => {
     touchActive(id);
     const first = row(id).active_at;
     expect(first).not.toBeNull();
-    set(id, "active_at", ago(5).t);
+    const recent = ago(5).t;
+    set(id, "active_at", recent);
     touchActive(id);
-    expect(row(id).active_at).toBe(ago(5).t);
+    expect(row(id).active_at).toBe(recent);
   });
 
   it("writes within the minute when it wakes a snooze, never for a settled session", () => {
+    const stale = ago(30).t;
+    const newer = ago(10).t;
     const id = insertSession();
-    set(id, "active_at", ago(30).t);
-    set(id, "snoozed_at", ago(10).t);
+    set(id, "active_at", stale);
+    set(id, "snoozed_at", newer);
     touchActive(id);
-    expect(row(id).active_at).not.toBe(ago(30).t);
+    expect(row(id).active_at).not.toBe(stale);
 
     const other = insertSession();
-    set(other, "active_at", ago(30).t);
-    set(other, "settled_at", ago(10).t);
+    set(other, "active_at", stale);
+    set(other, "settled_at", newer);
     touchActive(other);
-    expect(row(other).active_at).toBe(ago(30).t);
+    expect(row(other).active_at).toBe(stale);
   });
 });
 
