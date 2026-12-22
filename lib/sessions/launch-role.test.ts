@@ -117,7 +117,7 @@ describe("a session started in a role", () => {
     });
     expect(row(session.id)).toMatchObject({
       agent_type: "claude",
-      model: "claude-opus-5-5",
+      model: "claude-opus-5-6",
       agent_role: "analyst",
       crew_id: dev.id,
     });
@@ -134,11 +134,11 @@ describe("a session started in a role", () => {
       projectId: project().id,
       agentType: "claude",
       agentRole: "developer",
-      model: "anthropic/claude-opus-5-5",
+      model: "anthropic/claude-opus-5-6",
     });
     expect(row(session.id)).toMatchObject({
       agent_type: "claude",
-      model: "claude-opus-5-5",
+      model: "claude-opus-5-6",
     });
   });
 
@@ -166,7 +166,7 @@ describe("a session started in a role", () => {
   it("starts on the role's fallback only when asked, never on its own", async () => {
     setModelSettings({
       roles: { implement: "pi/local/qwen3-27b" },
-      fallbacks: { implement: "anthropic/claude-sonnet-5-5" },
+      fallbacks: { implement: "anthropic/claude-sonnet-5-6" },
     });
     writePi("http://127.0.0.1:9/v1");
     const p = project();
@@ -176,7 +176,7 @@ describe("a session started in a role", () => {
       agentRole: "developer",
     }).catch((e) => e);
     expect(err).toBeInstanceOf(ModelUnavailableError);
-    expect(err.fallback).toBe("anthropic/claude-sonnet-5-5");
+    expect(err.fallback).toBe("anthropic/claude-sonnet-5-6");
     const { session } = await launchSession({
       projectId: p.id,
       agentType: "claude",
@@ -185,7 +185,7 @@ describe("a session started in a role", () => {
     });
     expect(row(session.id)).toMatchObject({
       agent_type: "claude",
-      model: "claude-sonnet-5-5",
+      model: "claude-sonnet-5-6",
     });
   });
 

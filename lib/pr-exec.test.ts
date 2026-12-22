@@ -154,7 +154,7 @@ console.log(JSON.stringify({ title: "T", description: "D" }));
       expect(seen.args).toEqual([
         "--print",
         "--model",
-        "claude-haiku-4-5-20251001",
+        "claude-haiku-5-5",
       ]);
       expect(seen.input).toContain(`<untrusted source="commit subjects">`);
       expect(seen.input).toContain(`add $(touch ${marker})`);

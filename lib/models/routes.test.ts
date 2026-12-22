@@ -67,7 +67,7 @@ describe("model routing routes", () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.effective.roles.review).toBe("deepseek/deepseek-v4-pro");
-    expect(body.defaults.plan).toBe("anthropic/claude-opus-5-5");
+    expect(body.defaults.plan).toBe("anthropic/claude-opus-5-6");
 
     const bad = await models.PUT(
       req("/api/models", "PUT", { roles: { review: "nope" } })
@@ -82,7 +82,7 @@ describe("model routing routes", () => {
       toolUse: boolean;
       unusable?: string;
     }[];
-    const opus = list.find((c) => c.ref === "anthropic/claude-opus-5-5")!;
+    const opus = list.find((c) => c.ref === "anthropic/claude-opus-5-6")!;
     expect(opus.toolUse).toBe(true);
     expect(opus.unusable).toBeUndefined();
     expect(list.find((c) => c.ref === "zai/glm-5.3")?.unusable).toMatch(
@@ -93,11 +93,11 @@ describe("model routing routes", () => {
   it("keeps a workspace's own role models", async () => {
     const { workspace } = seedWorkspace();
     const put = await workspaceModels.PUT(
-      req("", "PUT", { roles: { implement: "anthropic/claude-opus-5-5" } }),
+      req("", "PUT", { roles: { implement: "anthropic/claude-opus-5-6" } }),
       params(workspace.id)
     );
     expect(await put.json()).toEqual({
-      roles: { implement: "anthropic/claude-opus-5-5" },
+      roles: { implement: "anthropic/claude-opus-5-6" },
     });
     const missing = await workspaceModels.PUT(
       req("", "PUT", { roles: {} }),
@@ -110,7 +110,7 @@ describe("model routing routes", () => {
     const { app } = seedWorkspace();
     const chat = seedSession({ projectId: app.id, name: "chat" });
     const res = await taskModel.POST(
-      req("", "POST", { model: "anthropic/claude-sonnet-5-5" }),
+      req("", "POST", { model: "anthropic/claude-sonnet-5-6" }),
       params(chat)
     );
     expect(res.status).toBe(409);

@@ -41,7 +41,7 @@ function planningTask() {
   const worktree = tempDir("plan-step-");
   updateSessionRow(db, id, {
     worktree_path: worktree,
-    model: "claude-opus-5-5",
+    model: "claude-opus-5-6",
     plan_phase: "planning",
   });
   return { id, worktree };
@@ -62,14 +62,14 @@ describe("plan then implement", () => {
   it("plans first only as a chat, and only when the two roles differ", () => {
     expect(taskRouting(null, "chat", undefined)).toMatchObject({
       plan: true,
-      first: { model: "claude-opus-5-5", role: "plan" },
+      first: { model: "claude-opus-5-6", role: "plan" },
     });
     expect(taskRouting(null, "terminal", undefined)).toMatchObject({
       plan: false,
-      first: { model: "claude-sonnet-5-5", role: "implement" },
+      first: { model: "claude-sonnet-5-6", role: "implement" },
     });
     // One model for every role: nothing to hand off to.
-    expect(taskRouting(null, "chat", "anthropic/claude-sonnet-5-5").plan).toBe(
+    expect(taskRouting(null, "chat", "anthropic/claude-sonnet-5-6").plan).toBe(
       false
     );
     expect(taskRouting(null, "chat", undefined, false).plan).toBe(false);
@@ -121,7 +121,7 @@ describe("plan then implement", () => {
       .get(id);
     expect(recorded).toEqual({
       role: "plan",
-      model: "claude-opus-5-5",
+      model: "claude-opus-5-6",
       provider: "anthropic",
       duration_ms: 2000,
     });
@@ -130,7 +130,7 @@ describe("plan then implement", () => {
 
     expect(await handoffAfterPlan(id, send)).toBe(true);
     expect(row(id)).toEqual({
-      model: "claude-sonnet-5-5",
+      model: "claude-sonnet-5-6",
       model_provider: null,
       plan_phase: "implementing",
     });
@@ -155,8 +155,8 @@ describe("plan then implement", () => {
       )
       .all(id);
     expect(roles).toEqual([
-      { role: "plan", model: "claude-opus-5-5" },
-      { role: "implement", model: "claude-sonnet-5-5" },
+      { role: "plan", model: "claude-opus-5-6" },
+      { role: "implement", model: "claude-sonnet-5-6" },
     ]);
   });
 

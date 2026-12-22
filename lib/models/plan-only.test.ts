@@ -51,7 +51,7 @@ function planOnlyTask() {
   const worktree = tempDir("plan-only-");
   updateSessionRow(db, id, {
     worktree_path: worktree,
-    model: "claude-opus-5-5",
+    model: "claude-opus-5-6",
     plan_phase: "planning",
     plan_only: 1,
     started_by: "orch-1",
@@ -97,7 +97,7 @@ beforeEach(() => {
 describe("plan only", () => {
   it("plans even when one model does every role, and asks not to hand off", () => {
     expect(
-      taskRouting(null, "chat", "anthropic/claude-sonnet-5-5", undefined, true)
+      taskRouting(null, "chat", "anthropic/claude-sonnet-5-6", undefined, true)
     ).toMatchObject({ plan: true, planOnly: true });
     expect(taskRouting(null, "chat", undefined, undefined, true).planOnly).toBe(
       true
@@ -117,7 +117,7 @@ describe("plan only", () => {
       const send = vi.fn(async () => {});
       expect(await handoffAfterPlan(id, send)).toBe(true);
       expect(row(id)).toEqual({
-        model: "claude-opus-5-5",
+        model: "claude-opus-5-6",
         plan_phase: "awaiting",
       });
       expect(send).not.toHaveBeenCalled();
@@ -142,7 +142,7 @@ describe("plan only", () => {
     const send = vi.fn(async () => {});
     expect(await handoffAfterPlan(id, send)).toBe(true);
     expect(row(id)).toEqual({
-      model: "claude-opus-5-5",
+      model: "claude-opus-5-6",
       plan_phase: "awaiting",
     });
     expect(listQueue(id)).toEqual([]);
@@ -214,9 +214,9 @@ describe("plan only", () => {
     const send = vi.fn(async () => {});
 
     const out = await approvePlan(id, " also cover the CLI ", send);
-    expect(out.ref).toContain("claude-sonnet-5-5");
+    expect(out.ref).toContain("claude-sonnet-5-6");
     expect(row(id)).toEqual({
-      model: "claude-sonnet-5-5",
+      model: "claude-sonnet-5-6",
       plan_phase: "implementing",
     });
     const queued = listQueue(id).filter((m) => m.id === implementMessageId(id));

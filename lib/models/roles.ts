@@ -59,9 +59,9 @@ export const ROLE_LABELS: Record<ModelRole, { label: string; hint: string }> = {
 };
 
 export const ANTHROPIC = "anthropic";
-const OPUS = `${ANTHROPIC}/claude-opus-5-5`;
-const SONNET = `${ANTHROPIC}/claude-sonnet-5-5`;
-const HAIKU = `${ANTHROPIC}/claude-haiku-4-5-20251001`;
+const OPUS = `${ANTHROPIC}/claude-opus-5-6`;
+const SONNET = `${ANTHROPIC}/claude-sonnet-5-6`;
+const HAIKU = `${ANTHROPIC}/claude-haiku-5-5`;
 
 // Claude stays the default for every role: another provider is opt-in.
 export const DEFAULT_ROLE_MODELS: Record<ModelRole, string> = {

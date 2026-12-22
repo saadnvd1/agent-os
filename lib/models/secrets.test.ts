@@ -91,7 +91,7 @@ describe("secret references", () => {
       roles: { helper: "deepseek/deepseek-flash", orchestrator: "zai/glm-5.3" },
     });
     expect(await routedRun("helper", {}, broken)).toEqual({
-      model: "claude-haiku-4-5-20251001",
+      model: "claude-haiku-5-5",
       provider: "anthropic",
       env: {},
     });
@@ -100,7 +100,7 @@ describe("secret references", () => {
     const row = ensureOrchestrator(workspace.id);
     // Its key won't come: the orchestrator starts on its default.
     expect(await routeOrchestrator(row, broken)).toMatchObject({
-      model: "claude-opus-5-5",
+      model: "claude-opus-5-6",
       model_provider: null,
     });
     // Its key comes: it runs where it's routed.
@@ -118,7 +118,7 @@ describe("secret references", () => {
       db
         .prepare(`SELECT model, model_provider FROM sessions WHERE id = ?`)
         .get(row.id)
-    ).toEqual({ model: "claude-opus-5-5", model_provider: null });
+    ).toEqual({ model: "claude-opus-5-6", model_provider: null });
   });
 
   it("puts the key in the agent's environment as its provider wants it", async () => {
