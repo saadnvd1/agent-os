@@ -111,17 +111,16 @@ describe("orchestratorBrief", () => {
       {
         name: "app",
         path: "~/dev/app",
-        board: "Roadmap",
         defaultBranch: "main",
       },
-      { name: "api", path: "~/dev/api", board: null, defaultBranch: "trunk" },
+      { name: "api", path: "~/dev/api", defaultBranch: "trunk" },
     ],
   });
 
-  it("lists each project with its path, board and default branch", () => {
+  it("lists each project with its path and default branch", () => {
     expect(brief).toContain('orchestrator for the "Work" workspace');
     expect(brief).toContain(
-      '- app: `~/dev/app` (default branch main, LumifyHub board "Roadmap", tier production)'
+      "- app: `~/dev/app` (default branch main, tier production)"
     );
     expect(brief).toContain(
       "- api: `~/dev/api` (default branch trunk, tier production)"

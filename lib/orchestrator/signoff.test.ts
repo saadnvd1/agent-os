@@ -21,7 +21,6 @@ import {
   getAsk,
   getCheck,
   git,
-  landDeps,
   listItems,
   listNotes,
   merges,
@@ -36,7 +35,6 @@ import {
   setMergeApprovals,
   setup,
   spendApproval,
-  stackQueries,
   taskFacts,
 } from "./signoff.test-helpers";
 
@@ -140,45 +138,9 @@ describe("sign_off", () => {
     await expect(t.signOff()).resolves.toMatch(/Merged add-a/);
   });
 
-  // The task's PR is a stack item whose branch AgentOS restacked from the
-  // reviewed commit to the head it pushed.
+  // AgentOS restacked the task's branch from the reviewed commit to the head it pushed.
   function restacked(t: ReturnType<typeof setup>, from: string, to: string) {
-    const { project_id } = db
-      .prepare(`SELECT project_id FROM sessions WHERE id = ?`)
-      .get(t.task) as { project_id: string };
-    const id = `item-${t.task}`;
-    stackQueries.create(
-      db,
-      {
-        id: `stack-${t.task}`,
-        project_id,
-        lh_board_id: `board-${t.task}`,
-        name: "s",
-        max_parallel: 3,
-      },
-      [
-        {
-          id,
-          position: 0,
-          lh_card_id: `card-${t.task}`,
-          ticket: "T-1",
-          title: "t",
-          parent_item_id: null,
-          also_item_ids: "[]",
-          blocker_item_ids: "[]",
-          status: "pr",
-          session_id: t.task,
-          base_branch: "main",
-          base_tip: null,
-          note: null,
-          held_outside: 0,
-        },
-      ]
-    );
-    stackQueries.updateItem(db, id, {
-      restacked_from: from,
-      restacked_to: to,
-    });
+    updateSessionRow(db, t.task, { rebased_from: from, rebased_to: to });
   }
 
   it("accepts a review of the commit AgentOS restacked into the head", async () => {
@@ -255,25 +217,6 @@ describe("sign_off", () => {
     expect(getAsk(t.w, ask.id)?.used_at).toBeTruthy();
   });
 
-  it("gives a land's claimed approval back when that merge is refused", async () => {
-    const t = setup({ approvals: true });
-    t.push(".github/workflows/ci.yml", "on: push\n");
-    await reviewNow(t.w);
-    await expect(t.signOff()).rejects.toThrow(/Escalated to the owner/);
-    const ask = oneGateAsk(t.w, t.task, S.pr!.head!);
-    answerAsk(t.w, ask.id, { action: "approve" });
-
-    const deps = landDeps(t.w);
-    await expect(deps.beforeMerge(t.task)).resolves.toEqual({
-      head: S.pr!.head,
-    });
-    expect(getAsk(t.w, ask.id)?.used_at).toBeTruthy();
-    S.refuseMerge = "GraphQL: Head branch was modified";
-    await expect(deps.signOff(t.task, S.pr!.head)).rejects.toThrow(/modified/);
-    expect(getAsk(t.w, ask.id)?.used_at).toBeNull();
-    expect(merges).toEqual([]);
-  });
-
   it("keeps the approval spent when the merge happened and a later step failed", async () => {
     const t = setup({ approvals: true });
     t.push(".github/workflows/ci.yml", "on: push\n");
@@ -282,8 +225,10 @@ describe("sign_off", () => {
     const ask = oneGateAsk(t.w, t.task, S.pr!.head!);
     answerAsk(t.w, ask.id, { action: "approve" });
 
-    const deps = landDeps(t.w);
-    await deps.beforeMerge(t.task);
+    db.prepare(`UPDATE orchestrator_asks SET used_at = ? WHERE id = ?`).run(
+      new Date().toISOString(),
+      ask.id
+    );
     await expect(
       refundIfRefused(t.task, ask.id, async () => {
         updateSessionRow(db, t.task, { task_status: "merged" });
@@ -668,16 +613,6 @@ describe("sign_off", () => {
     S.pane = "Run tests?\nAllow? (y/n)";
     await expect(t.signOff()).rejects.toThrow(
       /blocked failed \(first\): the task is waiting on an answer/
-    );
-  });
-
-  it("checks a card's task against its card, stored with the review", async () => {
-    const t = setup({ card: true });
-    const { runs } = await reviewNow(t.w, "pass", false);
-    expect(runs.map((r) => r.tools.length)).toEqual([3, 0]);
-    expect(getCheck(t.task, t.sha, "scope")?.status).toBe("block");
-    await expect(t.signOff()).rejects.toThrow(
-      /scope failed \(first\): the scope check .* out of scope: <untrusted source="scope check">adds billing/
     );
   });
 

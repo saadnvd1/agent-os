@@ -289,44 +289,6 @@ describe("the usage window brake", () => {
   });
 });
 
-describe("a stack the orchestrator starts", () => {
-  it("brakes every card's start, not just the stack", async () => {
-    const { stackStartGate } = await import("./brakes");
-    const ws = workspace();
-    db.prepare(
-      `UPDATE workspaces SET orch_max_starts_per_hour = 2 WHERE id = ?`
-    ).run(ws.workspace.id);
-    db.prepare(
-      `INSERT INTO orchestrator_starts (workspace_id, kind, target, created_at) VALUES (?, 'stack', 'stack-1', ?)`
-    ).run(ws.workspace.id, ago(1000));
-    expect(await stackStartGate("stack-1", "card-a")).toBeNull();
-    expect(await stackStartGate("stack-1", "card-b")).toBeNull();
-    expect(await stackStartGate("stack-1", "card-c")).toMatch(
-      /Held by the orchestrator's brakes: 2 starts in the last hour/
-    );
-    // A stack a person started isn't the orchestrator's to hold.
-    expect(await stackStartGate("someone-elses-stack", "card-d")).toBeNull();
-  });
-
-  it("holds a braked card in the stack watcher, which starts nothing", async () => {
-    const { setStartGate, tickStack } = await import("@/lib/stacks/tick");
-    const { seedStack } = await import("@/lib/stacks/testing");
-    const s = seedStack(tempDir("aos-stack-"), [
-      { key: "A", status: "planned" },
-    ]);
-    const { stackQueries: q } = await import("@/lib/db");
-    setStartGate(async () => "Held by the orchestrator's brakes: test");
-    const start = vi.fn(async () => {});
-    await tickStack(q.get(db, s.stackId)!, { start, restack: async () => {} });
-    setStartGate(null);
-    expect(start).not.toHaveBeenCalled();
-    expect(s.item("A")).toMatchObject({
-      status: "planned",
-      note: "Held by the orchestrator's brakes: test",
-    });
-  });
-});
-
 describe("a brake on the owner's asks list", () => {
   const brakeAsks = (w: string) =>
     openAsks(w).filter((a) => a.kind === "brake");
@@ -417,55 +379,10 @@ describe("a brake on the owner's asks list", () => {
     expect(row.answer).toBe("approve (void)");
   });
 
-  it("holds a stack it launched before Pause, in the stack watcher too", async () => {
-    const { setStartGate, tickStack } = await import("@/lib/stacks/tick");
-    const { seedStack } = await import("@/lib/stacks/testing");
-    const { stackStartGate } = await import("./brakes");
-    const { landGate } = await import("./signoff");
-    const { stackQueries: q } = await import("@/lib/db");
-    const ws = workspace();
-    const s = seedStack(tempDir("aos-stack-"), [
-      { key: "A", status: "planned" },
-    ]);
-    db.prepare(
-      `INSERT INTO orchestrator_starts (workspace_id, kind, target, created_at) VALUES (?, 'stack', ?, ?)`
-    ).run(ws.workspace.id, s.stackId, ago(1000));
-    setPaused(ws.workspace.id, true);
-    setStartGate(stackStartGate);
-    const start = vi.fn(async () => {});
-    try {
-      await tickStack(q.get(db, s.stackId)!, {
-        start,
-        restack: async () => {},
-      });
-      expect(start).not.toHaveBeenCalled();
-      expect(s.item("A")?.note).toMatch(/paused by the owner/);
-      await expect(landGate(ws.workspace.id)("any-task")).resolves.toEqual({
-        wait: "the orchestrator is paused",
-      });
-
-      setPaused(ws.workspace.id, false);
-      await tickStack(q.get(db, s.stackId)!, {
-        start,
-        restack: async () => {},
-      });
-      expect(start).toHaveBeenCalledTimes(1);
-    } finally {
-      setStartGate(null);
-    }
-  });
-
   it("refuses every start while paused, and none of it is a brake ask", async () => {
     const ws = workspace();
     setPaused(ws.workspace.id, true);
     await expect(ws.start("x")).rejects.toThrow(/Paused by the owner/);
-    const { stackStartGate } = await import("./brakes");
-    db.prepare(
-      `INSERT INTO orchestrator_starts (workspace_id, kind, target, created_at) VALUES (?, 'stack', 'stack-p', ?)`
-    ).run(ws.workspace.id, ago(0));
-    await expect(stackStartGate("stack-p", "item-1")).resolves.toMatch(
-      /paused by the owner/
-    );
     expect(brakeAsks(ws.workspace.id)).toEqual([]);
     setPaused(ws.workspace.id, false);
     await expect(ws.start("y")).resolves.toMatch(/Started/);

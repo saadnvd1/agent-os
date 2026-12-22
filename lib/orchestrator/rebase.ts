@@ -7,7 +7,7 @@
  * Clean: the branch is rebased onto the base in the task's own worktree,
  * only while its agent is idle with nothing uncommitted, and pushed to the
  * task's own branch with a lease on the commit fetched (the restack's code,
- * stacks/git.ts). The base itself and every other branch are never written.
+ * git-restack.ts). The base itself and every other branch are never written.
  * The heads are recorded, and when the PR's own patch is unchanged (same
  * `git patch-id` against the base before and after), the orchestrator's
  * review of the old head carries over to the new one (tasks/code-review.ts);
@@ -31,8 +31,7 @@ import { isAllowedBase } from "../tasks/session";
 import { git as runGit, gitFetch, revParse } from "../git-exec";
 import { addWorktree } from "../worktree-add";
 import { comparePatches } from "./patch";
-import { outputOf, type Runner } from "../stacks/git";
-import { restackedHeads, stackNotice } from "../stacks/restack";
+import { outputOf, type Runner } from "../git-restack";
 import { getCheck, putCheck } from "./checks";
 import { queueEvent } from "./events";
 import { statusOf, type SessionFacts } from "./facts";
@@ -61,7 +60,12 @@ export interface RebaseDeps {
 const defaults: RebaseDeps = {
   runner: (cmd, args, cwd) => run(cmd, args, cwd, 120000),
   send: async (to, body) => {
-    await sendMessage(stackNotice(to, body, "AgentOS"));
+    await sendMessage({
+      fromId: null,
+      to,
+      body,
+      origin: { kind: "system", label: "AgentOS", body } as const,
+    });
   },
   idle: async (task) => (await statusOf(task)).status === "idle",
   review: (w, task, pr, sha) =>
@@ -86,9 +90,7 @@ export async function rebaseConflicting(
   for (const f of facts) {
     if (isPaused(workspaceId)) return;
     const pr = f.task?.pr;
-    // A stack item moves with its stack (stacks/restack.ts).
-    if (pr?.state !== "OPEN" || pr.mergeable !== "CONFLICTING" || f.stack)
-      continue;
+    if (pr?.state !== "OPEN" || pr.mergeable !== "CONFLICTING") continue;
     const task = sessionRow(f.id);
     if (
       !task ||
@@ -200,17 +202,16 @@ async function rebaseOne(
   // Recorded before the push, so a restart in between can't lose it, and
   // put back if the push is refused.
   const before = [task.rebased_from ?? null, task.rebased_to ?? null];
-  const heads = restackedHeads(
-    {
-      restacked_from: task.rebased_from ?? null,
-      restacked_to: task.rebased_to ?? null,
-    },
-    { from: pr.head, to, unpushed: false }
-  );
-  setPr(db, task.id, {
-    rebased_from: heads.restacked_from,
-    rebased_to: heads.restacked_to,
-  });
+  // The head AgentOS rebased from stays the one a review covers; a retry
+  // of an interrupted rebase keeps what it already recorded.
+  const ours = task.rebased_to === pr.head;
+  const rebasedFrom =
+    task.rebased_to === to && task.rebased_from
+      ? task.rebased_from
+      : ours
+        ? (task.rebased_from ?? null)
+        : pr.head;
+  setPr(db, task.id, { rebased_from: rebasedFrom, rebased_to: to });
   // Only the task's own branch, and only if origin still has the head
   // that was judged. --no-verify: CI runs on the PR.
   const pushed = await git(
@@ -325,16 +326,11 @@ async function carryReview(
 ): Promise<string> {
   const from = pr.head;
   const prior = getCheck(task.id, from, "review");
-  const scope = getCheck(task.id, from, "scope");
   const repo = repoOf(task);
   const { same } = await comparePatches(repo, onto, from, to);
-  if (
-    same &&
-    prior?.status === "pass" &&
-    (!task.lh_card_id || scope?.status === "pass")
-  ) {
+  if (same && prior?.status === "pass") {
     const why = `Carried over from ${short(from)}: AgentOS rebased it onto ${onto} and the PR's own patch is unchanged (same git patch-id).`;
-    for (const row of [prior, scope])
+    for (const row of [prior])
       if (row)
         putCheck({
           workspaceId,

@@ -168,16 +168,13 @@ const gate = (w: Awaited<ReturnType<typeof waitingState>>) =>
     settleIn: 0,
     review: null,
     ruleBreaks: [],
-    fromCard: false,
-    scope: null,
-    stackRefusal: null,
     codeReview: { refusal: null, wait: null },
     ...w,
   }).find((g) => g.gate === "blocked")!;
 
 async function lines(workspaceId: string, id: string) {
   const facts = (await sessionFacts(workspaceId)).filter((f) => f.id === id);
-  return conditionsFor(facts, []).map((c) => c.line);
+  return conditionsFor(facts).map((c) => c.line);
 }
 
 describe.each(VIEWS)("a %s task", (view) => {
@@ -223,7 +220,7 @@ describe.each(VIEWS)("a %s task", (view) => {
       const facts = await sessionFacts(w);
       recordConditions(
         w,
-        conditionsFor(facts, [], at, quiet),
+        conditionsFor(facts, at, quiet),
         facts.map((f) => f.id),
         at
       );

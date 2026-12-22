@@ -154,7 +154,7 @@ async function commitsKeep(
       return `${stray} commit${stray === 1 ? " is" : "s are"} on it that the merged PR didn't include and no remote has`;
     return null;
   }
-  // A base gone everywhere (a stacked parent's branch, deleted) is judged
+  // A base gone everywhere (a parent task's branch, deleted) is judged
   // against the default branch instead.
   const fallback = await getDefaultBranch(repo);
   let base = session.base_branch || fallback;

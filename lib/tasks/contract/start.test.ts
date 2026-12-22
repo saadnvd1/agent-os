@@ -216,33 +216,6 @@ describe("starting a task on a linked machine", () => {
     const r = await startOne();
     expect(row(r.id!).view).toBe("terminal");
   });
-
-  it("stacked and card tasks stay on this machine", async () => {
-    await expect(
-      createTask({
-        startedVia: "person",
-        projectId: f.projectId,
-        prompt: "x",
-        hostId,
-        cardId: "c",
-      })
-    ).rejects.toThrow(/this machine only/);
-    const base = {
-      branch: "feature/parent",
-      tip: "a".repeat(40),
-      stack: { parentName: "p", parentBranch: "feature/parent" },
-    } as unknown as Parameters<typeof createTask>[0]["base"];
-    await expect(
-      createTask({
-        startedVia: "person",
-        projectId: f.projectId,
-        prompt: "x",
-        hostId,
-        base,
-      })
-    ).rejects.toThrow(/this machine only/);
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
 });
 
 describe("following it", () => {

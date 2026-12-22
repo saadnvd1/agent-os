@@ -241,26 +241,6 @@ describe("finishTaskStart", () => {
     expect(setupOf(id)?.error).toBeNull();
   });
 
-  it("holds a card of a stack the orchestrator started, and only that stack's", async () => {
-    const id = seedTask(ws.app.id);
-    const other = seedTask(ws.app.id);
-    const stack = `st-${id.slice(0, 8)}`;
-    db.prepare(
-      `INSERT INTO stacks (id, project_id, lh_board_id, name) VALUES (?, ?, 'b', 'S')`
-    ).run(stack, ws.app.id);
-    db.prepare(
-      `INSERT INTO stack_items (id, stack_id, position, lh_card_id, title, session_id) VALUES (?, ?, 0, 'c', 'Card', ?)`
-    ).run(`it-${id.slice(0, 8)}`, stack, id);
-    db.prepare(
-      `INSERT INTO orchestrator_starts (workspace_id, kind, target, created_at) VALUES (?, 'stack', ?, datetime('now'))`
-    ).run(ws.workspace.id, stack);
-    setPaused(ws.workspace.id, true);
-    expect(launchHold(other)).toBeNull();
-    await finishTaskStart(id);
-    expect(launchClaude).not.toHaveBeenCalled();
-    expect(setupOf(id)?.status).toBe("held");
-  });
-
   it("launches a held start once the pause lifts, once", async () => {
     const id = seedTask(ws.app.id);
     db.prepare(

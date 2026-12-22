@@ -18,7 +18,6 @@ const NULL_FIELDS = {
   baseBranch: null,
   pr: null,
   blocked: null,
-  cardUrl: null,
   setup: null,
 } as const;
 
@@ -45,7 +44,6 @@ function offlineView(
     }),
     pr: null,
     blocked: null,
-    cardUrl: null,
     setup: null,
     createdAt: session.created_at,
     hostId: session.host_id,

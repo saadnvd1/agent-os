@@ -50,7 +50,7 @@ function startServer(demoChat: boolean): ChildProcess {
     env: demoEnv({
       AGENTOS_BIND: "127.0.0.1",
       AGENTOS_ORCHESTRATOR: "off",
-      AGENTOS_STACKS: "off",
+      AGENTOS_QUEUE: "off",
       // Scripted chat turns (lib/chat/drivers/demo-script), for on-demand shots.
       ...(demoChat ? { AGENTOS_DEMO_CHAT: "1" } : {}),
     }),

@@ -9,8 +9,8 @@
 //      commit that was rolled back, or failed to build recently, is passed
 //      over for an older one still newer than what's installed.
 //   3. Nothing a restart would interrupt is in flight (agents working, chat
-//      turns, reviews, task setups, simulator starts, merges, stack
-//      landings, an update or deploy), and has not been for `idleMs`.
+//      turns, reviews, task setups, simulator starts, merges,
+//      an update or deploy), and has not been for `idleMs`.
 //   4. Once a release has waited `deadlineMs` past its soak, a lull of
 //      `lullMs` is enough. It never interrupts work; it keeps waiting.
 

@@ -33,7 +33,7 @@ export const REKEYED = [
 // Session-keyed columns that stay on the old id, and why.
 export const KEPT = [
   ["orchestrator_event_log", "subject", "history is never rewritten"],
-  ["stack_items", "session_id", "stacked tasks don't move"],
+  ["stack_items", "session_id", "a retired table, kept as it was"],
   ["task_pauses", "session_id", "a paused task can't be moved"],
   [
     "task_queue",

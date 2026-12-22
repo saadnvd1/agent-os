@@ -1,7 +1,7 @@
 /**
  * Pause: while it's set the orchestrator acts on nothing. Its events queue
  * (the watcher keeps diffing but delivers nothing), its acting tools refuse,
- * and starts and merges it set going (stack cards, a land) hold. Saad can
+ * and starts and merges it set going hold. Saad can
  * still talk to it, and it can still read, note and ask. Resume delivers
  * what queued, folded.
  */

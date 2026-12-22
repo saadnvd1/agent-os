@@ -238,11 +238,6 @@ export function useSidebarData(
     [orchestratorKey]
   );
 
-  const taskCardUrl = useCallback(
-    (id: string) => tasks.find((t) => t.id === id)?.cardUrl,
-    [tasks]
-  );
-
   const projectNames = useMemo(
     () => new Map(projects.map((p) => [p.id, p.name])),
     [projects]
@@ -277,7 +272,6 @@ export function useSidebarData(
     workspace,
     workspaceProjects,
     project,
-    taskCardUrl,
     isPending: sessionsQuery.isPending || projectsQuery.isPending,
     error: sessionsQuery.error ?? projectsQuery.error,
     refetch: () => {

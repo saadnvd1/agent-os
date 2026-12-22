@@ -24,9 +24,6 @@ export interface DeleteBranchOpts {
   noPr?: boolean;
   // owner/repo, when known; read from the checkout's origin otherwise.
   slug?: string | null;
-  // Another open PR in the repo builds on this branch (decided by the caller
-  // when it knows from its own records; GitHub is asked too).
-  hasChildren?: boolean;
   // Branches this one must never be (the default and base branches).
   keep?: (string | null | undefined)[];
 }
@@ -98,8 +95,6 @@ async function decide(o: DeleteBranchOpts): Promise<BranchDelete> {
     return { deleted: false, why: "it is a base branch" };
   if (!prHead && !o.noPr)
     return { deleted: false, why: "no PR head was recorded" };
-  if (o.hasChildren)
-    return { deleted: false, why: "stacked cards still build on it" };
   const slug = o.slug ?? (await repoSlug(repo));
   if (!slug) return deleteViaGit(repo, branch, prHead || null);
 

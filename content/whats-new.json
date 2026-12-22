@@ -10,14 +10,6 @@
       "url": "https://github.com/saadnvd1/agent-os/pull/70"
     },
     {
-      "id": 83,
-      "date": "2026-10-06",
-      "kind": "new",
-      "area": "AgentOS",
-      "text": "Run the cards on a LumifyHub board as a stack of tasks.",
-      "url": "https://github.com/saadnvd1/agent-os/pull/83"
-    },
-    {
       "id": 84,
       "date": "2026-10-06",
       "kind": "improved",

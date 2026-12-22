@@ -58,7 +58,7 @@ const env = {
   AGENTOS_BIND: "127.0.0.1",
   AGENTOS_TAILNET_HTTPS: "0",
   AGENTOS_SCHEDULES: "off",
-  AGENTOS_STACKS: "off",
+  AGENTOS_QUEUE: "off",
   AGENTOS_AUTH: "off",
   NODE_ENV: DEV ? "development" : "production",
 };

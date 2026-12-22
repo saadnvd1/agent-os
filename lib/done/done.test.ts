@@ -10,13 +10,12 @@ import { recordPlaced } from "@/lib/worktree-placed";
 import { commitFile, git, makeRepo, WORKTREE_MARK } from "./testing";
 import { tempDir } from "@/lib/test-temp";
 
-// Real repositories; gh, tmux, chat workers and LumifyHub are faked.
+// Real repositories; gh, tmux, and chat workers are faked.
 const prs = new Map<string, TaskPR>();
 const merges: string[][] = [];
 // Every `git push origin --delete <branch>`, whether origin took it or not.
 const remoteDeletes: string[] = [];
 const killed: string[] = [];
-const cards: [string, TaskState][] = [];
 const status = new Map<string, "running" | "idle">();
 const droppedDatabases: string[] = [];
 let ghDown = false;
@@ -89,11 +88,6 @@ vi.mock("@/lib/chat/runner", async (importOriginal) => ({
   stopChat: (id: string) => killed.push(`chat ${id}`),
   chatState: () => null,
 }));
-vi.mock("@/lib/lumifyhub/task-cards", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/lumifyhub/task-cards")>()),
-  syncTaskCardInBackground: (s: { id: string }, state: TaskState) =>
-    cards.push([s.id, state]),
-}));
 vi.mock("@/lib/worktrees", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/worktrees")>()),
   isAgentOSWorktree: (p: string) => p.includes(WORKTREE_MARK),
@@ -140,7 +134,6 @@ beforeEach(() => {
   merges.length = 0;
   remoteDeletes.length = 0;
   killed.length = 0;
-  cards.length = 0;
   droppedDatabases.length = 0;
 });
 
@@ -268,7 +261,6 @@ describe("done, by state", () => {
     expect(row(s.id)).toMatchObject({ task_status: "merged" });
     expect(row(s.id).archived_at).toBeNull();
     expect(row(s.id).settled_at).not.toBeNull();
-    expect(cards).toContainEqual([s.id, "merged"]);
     // Its private database goes with it.
     expect(droppedDatabases).toContain(s.id);
   });
@@ -511,7 +503,6 @@ describe("done, by state", () => {
         task_status: "running",
         archived_at: null,
       });
-    expect(cards).toEqual([]);
   });
 
   it("(c) a plain session with no commits of its own loses its worktree", async () => {
@@ -626,7 +617,6 @@ describe("done, by state", () => {
     const s = t.session("answered", { task: true });
     await doneSession(s.id, { by: "direct" });
     expect(row(s.id).task_status).toBe("done");
-    expect(cards).toEqual([[s.id, "done"]]);
   });
 
   it("refuses a session that's working, itself, or an orchestrator", async () => {

@@ -196,7 +196,6 @@ export function setup() {
         lastActive: 0,
         branch: "feature/t",
         task: { state: "review", pr: S.pr, blocked: null, ciSettleIn: 0 },
-        stack: null,
       },
     ],
   };

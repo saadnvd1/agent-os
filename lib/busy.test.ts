@@ -32,7 +32,6 @@ describe("inFlight", () => {
       setups: before.setups + 1,
       simulatorStarts: before.simulatorStarts,
       merges: before.merges,
-      landings: before.landings,
     });
     db.prepare(
       `UPDATE orchestrator_checks SET created_at = datetime('now', '-31 minutes') WHERE session_id = ?`

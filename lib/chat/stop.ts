@@ -1,6 +1,6 @@
 /**
  * Stopping a chat's agent between turns, never in the middle of one: for a
- * move to another machine and for a stack's Land. The caller holds the chat
+ * move to another machine. The caller holds the chat
  * first (./hold), so nothing queued starts a new turn while this waits for
  * the running one to end. Then its worker closes, and the agent with it.
  */

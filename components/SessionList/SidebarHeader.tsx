@@ -57,8 +57,6 @@ interface SidebarHeaderProps {
   onAddProject: () => void;
   onKillAll: () => void;
   onManageHosts: () => void;
-  // Set when the active session's project has LumifyHub docs.
-  onOpenDocs?: () => void;
   pinControls?: { isPinned: boolean; onTogglePin: () => void };
 }
 
@@ -122,9 +120,6 @@ export function SidebarHeader(props: SidebarHeaderProps) {
             menuItem("Messages", () => inboxUiActions.open("messages"), {
               icon: MessagesSquare,
             }),
-            ...(props.onOpenDocs
-              ? [menuItem("Docs", props.onOpenDocs, { icon: BookOpen })]
-              : []),
             menuItem("Archived", () => archivedUiActions.open(), {
               icon: Archive,
             }),

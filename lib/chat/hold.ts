@@ -1,8 +1,7 @@
 /**
  * Holding a chat still while something outside it works on its task: a
- * move to another machine (its row is 'moving'), or a Land of the stack it
- * sits in (the stack is 'landing'), or a timed pause (lib/tasks/pause.ts).
- * All are facts in SQLite, so the worker
+ * move to another machine (its row is 'moving'), or a timed pause
+ * (lib/tasks/pause.ts). Both are facts in SQLite, so the worker
  * process sees the hold too: it neither starts what's queued (queued.ts) nor
  * a turn for a message sent meanwhile, which waits in the queue instead.
  *
@@ -16,8 +15,6 @@ import { db } from "../db";
 // The SQL form, for queries that take the session id as @sid.
 export const HELD_SQL = `(
   EXISTS (SELECT 1 FROM session_rows WHERE id = @sid AND task_status = 'moving')
-  OR EXISTS (SELECT 1 FROM stack_items i JOIN stacks s ON s.id = i.stack_id
-             WHERE i.session_id = @sid AND s.status = 'landing')
   OR EXISTS (SELECT 1 FROM session_rows WHERE id = @sid
              AND pause_state IN ('pausing', 'paused'))
 )`;
@@ -47,7 +44,6 @@ interface HoldRow {
   task_status: string | null;
   moved_to: string | null;
   quick_of: string | null;
-  landing: number;
   pause_state: string | null;
   paused_until: string | null;
 }
@@ -55,9 +51,7 @@ interface HoldRow {
 const holdRow = (sessionId: string) =>
   db
     .prepare(
-      `SELECT task_status, moved_to, quick_of, pause_state, paused_until,
-         EXISTS (SELECT 1 FROM stack_items i JOIN stacks s ON s.id = i.stack_id
-                 WHERE i.session_id = @sid AND s.status = 'landing') AS landing
+      `SELECT task_status, moved_to, quick_of, pause_state, paused_until
        FROM session_rows WHERE id = @sid`
     )
     .get({ sid: sessionId }) as HoldRow | undefined;
@@ -67,7 +61,6 @@ export function chatHold(sessionId: string): string | null {
   const row = holdRow(sessionId);
   if (row?.task_status === "moving" && collecting.has(sessionId))
     return "It's sent once the move to another machine finishes";
-  if (row?.landing) return "It's sent once its stack has landed";
   if (row?.pause_state === "pausing" || row?.pause_state === "paused")
     return row.paused_until
       ? "It's sent when the session resumes, with anything else held meanwhile"

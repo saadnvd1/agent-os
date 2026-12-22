@@ -22,7 +22,7 @@ import { PROTECTED_BRANCHES } from "../tasks/remote-branch";
 import { run } from "../tasks/gh";
 import { ATTRIBUTION, renderedLines } from "../tasks/code-review";
 import { expandHome, forgetPR, prFor, projectPathFor } from "../tasks/session";
-import { inBackground } from "../lumifyhub/task-cards";
+import { inBackground } from "../async-operations";
 import type { CheckRow } from "./checks";
 import { getOrchestrator } from "./home";
 import { fullAccessOn } from "./full-access";

@@ -1,5 +1,5 @@
 /**
- * The orchestrator's acting tools: message, start, stack, drop and stop,
+ * The orchestrator's acting tools: message, start, drop and stop,
  * each only inside its workspace (targets.ts). Every start goes through
  * the brakes.
  */
@@ -31,9 +31,6 @@ import {
   startOrQueue,
   startQueuedForOrchestrator,
 } from "../tasks/queue";
-import { getStack, previewStack, startStack } from "../stacks";
-import { treeOrder } from "../stacks/tree";
-import type { StackItemView } from "../stacks/types";
 import { doneSession } from "../done";
 import { archiveChecked } from "../done/archive";
 import { amendBrief, scopeChangesOf } from "./amendments";
@@ -52,7 +49,7 @@ import {
   heldQueuedNote,
   type QueuedTarget,
 } from "../tasks/queue-held";
-import { workspaceProject, workspaceStack, workspaceTask } from "./targets";
+import { workspaceProject, workspaceTask } from "./targets";
 import { setPriority, stampPriority } from "../tasks/queue";
 import {
   PauseRefused,
@@ -367,41 +364,6 @@ export async function startSession(
     (s) => s.id
   );
   return `Started session "${session.name}" (id ${session.id.slice(0, 8)}, ${session.view}) in ${project.name} on ${sessionModelRef(session)}.`;
-}
-
-function itemLine(i: StackItemView): string {
-  const name = i.ticket ? `${i.ticket} ${i.title}` : i.title;
-  const pr = i.prNumber ? ` PR #${i.prNumber}` : "";
-  const why = i.error || i.waitsOn || i.note;
-  return `${"  ".repeat(i.depth + 1)}${i.status} ${name}${pr}${why ? ` (${why})` : ""}`;
-}
-
-const stackItems = (items: StackItemView[]) =>
-  treeOrder(items).map(itemLine).join("\n");
-
-export async function stack(
-  workspaceId: string,
-  ref: string,
-  planOnly = false
-): Promise<string> {
-  const project = workspaceProject(workspaceId, ref, { boards: true });
-  if (planOnly) {
-    const plan = await previewStack(project.id);
-    return `Plan for ${plan.boardName ?? plan.projectName} (nothing started):\n${stackItems(plan.items)}`;
-  }
-  const view = await braked(
-    workspaceId,
-    "stack",
-    () => startStack({ projectId: project.id }),
-    (v) => v.id
-  );
-  return `Started stack "${view.name}" (id ${view.id}, ${view.maxParallel} at a time):\n${stackItems(view.items)}`;
-}
-
-export function stackStatus(workspaceId: string, ref: string): string {
-  const view = getStack(workspaceStack(workspaceId, ref).id);
-  const extra = [view.progress, view.error].filter(Boolean).join("; ");
-  return `Stack "${view.name}" (id ${view.id}, ${view.projectName}): ${view.status}${extra ? `, ${extra}` : ""}\n${stackItems(view.items)}`;
 }
 
 export async function drop(

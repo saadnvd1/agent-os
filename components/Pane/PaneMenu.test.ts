@@ -4,20 +4,15 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Session } from "@/lib/db/types";
 import { bookmarksUi } from "@/stores/bookmarksUi";
-import { docsUi } from "@/stores/docsUi";
 import { paletteUi } from "@/stores/palette";
 import { analystUi } from "@/stores/analystUi";
 
 const data = vi.hoisted(() => ({
   bookmarks: [] as unknown[],
-  docs: null as { id: string } | null,
   canAddAnalyst: false,
 }));
 vi.mock("@/data/bookmarks", () => ({
   useSessionBookmarks: () => ({ data: data.bookmarks }),
-}));
-vi.mock("@/data/lumifyhub/docs", () => ({
-  useDocsWorkspace: () => data.docs,
 }));
 vi.mock("@/components/Analyst/pair", () => ({
   useCanAddAnalyst: () => data.canAddAnalyst,
@@ -64,12 +59,10 @@ describe("PaneMenu", () => {
     document.body.appendChild(host);
     root = createRoot(host);
     data.bookmarks = [];
-    data.docs = null;
     data.canAddAnalyst = false;
     analystUi.open = false;
     paletteUi.open = false;
     bookmarksUi.chatSessionId = null;
-    docsUi.workspaceId = null;
   });
   afterEach(() => {
     act(() => root.unmount());
@@ -113,15 +106,6 @@ describe("PaneMenu", () => {
     root = createRoot(host);
     render(null);
     expect(item("Bookmarks")).toBeUndefined();
-  });
-
-  it("offers Docs only when the project's workspace has them", () => {
-    render();
-    expect(item("Docs")).toBeUndefined();
-    data.docs = { id: "w1" };
-    render();
-    act(() => item("Docs")?.click());
-    expect(docsUi.workspaceId).toBe("w1");
   });
 
   it("offers Add analyst only when the chat can have one, beside this pane", () => {

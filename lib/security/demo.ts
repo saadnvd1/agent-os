@@ -115,8 +115,6 @@ const READS = [
   "tasks",
   "tasks/arrived",
   "tasks/queue",
-  "stacks",
-  "stacks/[id]",
   "schedules",
   "schedules/[id]",
   "orchestrators",

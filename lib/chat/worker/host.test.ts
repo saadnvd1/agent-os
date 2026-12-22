@@ -492,7 +492,7 @@ describe("ChatHost queue", () => {
     host.close();
   });
 
-  it("holds a send that lands as a move or Land takes hold, and what's queued, until it's let go", async () => {
+  it("holds a send that lands as a move takes hold, and what's queued, until it's let go", async () => {
     const { id, host, conversation } = await startHost();
     await host.handle({ type: "send", id: "user-1", text: "long job" });
     updateSessionRow(getDb(), id, { task_status: "moving" });

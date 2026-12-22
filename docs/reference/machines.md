@@ -122,7 +122,7 @@ Once linked:
   tell whether it arrived (a timeout, a restart), the task stays **Moving**:
   press Move again to finish it, or **Resume here**, which first asks the
   other machine whether it arrived. Tasks waiting on you (an escalated gate or
-  an open ask), card tasks and stacked tasks don't move yet.
+  an open ask) don't move yet.
 - **Ports belong to the machine a task runs on.** The machine that runs it
   gives it a port slot from its own sessions and listeners, so the same slot on
   two machines never collides, and a linked machine's sessions never block a

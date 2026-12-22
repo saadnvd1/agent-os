@@ -13,7 +13,6 @@ export type StartVia =
   | "plan"
   | "schedule"
   | "recipe"
-  | "stack"
   | "remote";
 
 export interface Starter {

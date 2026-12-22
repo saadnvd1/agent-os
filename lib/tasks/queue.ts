@@ -2,7 +2,7 @@
  * Queued tasks: a task that can't start yet waits here instead of being
  * refused. It waits for a slot under its workspace's limit on running tasks
  * (`max_running_tasks`, off unless set), or for another task to finish
- * (`after`). The stack watcher's loop ticks it (lib/stacks/tick.ts), and the
+ * (`after`). The queue watcher ticks it every minute (queue-watcher.ts), and the
  * load monitor nudges it when a held machine calms down. Each tick scores
  * the candidates (schedule.ts: priority, age, a resume bonus), lists each
  * one's holds (holds.ts: after, Pause, the usage window, machine load,

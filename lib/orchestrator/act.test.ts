@@ -161,17 +161,12 @@ function twoWorkspaces() {
   const other = seedWorkspace();
   ensureOrchestrator(mine.workspace.id);
   ensureOrchestrator(other.workspace.id);
-  const stackId = randomUUID();
-  db.prepare(
-    `INSERT INTO stacks (id, project_id, lh_board_id, name, status, max_parallel)
-     VALUES (?, ?, 'b', 'Other stack', 'running', 2)`
-  ).run(stackId, other.api.id);
-  return { mine, other, stackId };
+  return { mine, other };
 }
 
 describe("workspace scoping", () => {
   it("refuses every tool's target outside the workspace", async () => {
-    const { mine, other, stackId } = twoWorkspaces();
+    const { mine, other } = twoWorkspaces();
     const theirs = other.task;
     const w = mine.workspace.id;
     const cases: [Parameters<typeof runTool>[1], object][] = [
@@ -187,10 +182,6 @@ describe("workspace scoping", () => {
         },
       ],
       ["start_session", { project: other.app.name, prompt: "x" }],
-      ["stack", { target: "Roadmap-of-another" }],
-      ["stack", { target: other.app.name, plan_only: true }],
-      ["stack_status", { id: stackId }],
-      ["land", { id: stackId }],
       ["drop", { task: theirs, reason: "no" }],
       ["stop", { session: theirs }],
       ["pause_task", { task: theirs, for: "1h", reason: "no" }],
@@ -206,7 +197,7 @@ describe("workspace scoping", () => {
         (e: Error) => e.message
       );
       expect(error, tool).toMatch(
-        /No (session|project|stack) .* (in this workspace|in ws-)/
+        /No (session|project) .* (in this workspace|in ws-)/
       );
     }
     expect(started).toEqual([]);

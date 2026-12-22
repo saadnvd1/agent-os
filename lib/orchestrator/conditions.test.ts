@@ -1,17 +1,10 @@
 import { describe, expect, it } from "vitest";
-import {
-  conditionsFor,
-  NO_PR_AFTER_TURN_MS,
-  type StackFacts,
-} from "./conditions";
+import { conditionsFor, NO_PR_AFTER_TURN_MS } from "./conditions";
 import { facts, NOW, pr, withTask } from "./fixtures";
 import type { SessionFacts } from "./facts";
 
-const lines = (
-  f: SessionFacts[],
-  stacks: StackFacts[] = [],
-  quiet = new Set<string>()
-) => conditionsFor(f, stacks, NOW, quiet).map((c) => c.line);
+const lines = (f: SessionFacts[], quiet = new Set<string>()) =>
+  conditionsFor(f, NOW, quiet).map((c) => c.line);
 
 describe("conditionsFor", () => {
   it("reads PRs, CI, merges and BLOCKED: lines as task events", () => {
@@ -64,7 +57,7 @@ describe("conditionsFor", () => {
       lines([facts("s", { task: null, status: "waiting", needsInput: false })])
     ).toEqual([]);
     // Not right after the orchestrator messaged it.
-    expect(lines([blocked], [], new Set(["s"]))).toEqual([]);
+    expect(lines([blocked], new Set(["s"]))).toEqual([]);
   });
 
   it("doesn't read a task waiting for plan approval as idle", () => {
@@ -85,7 +78,7 @@ describe("conditionsFor", () => {
       lastActive: NOW - 3 * 60000,
       activity: null,
     });
-    const [c] = conditionsFor([ended], [], NOW);
+    const [c] = conditionsFor([ended], NOW);
     expect(c).toMatchObject({
       key: `no-pr:${NOW - 3 * 60000}:s`,
       waiting: true,
@@ -109,7 +102,6 @@ describe("conditionsFor", () => {
     // Anything it does after makes the next stall a different event.
     const [again] = conditionsFor(
       [{ ...ended, lastActive: NOW - 90000 }],
-      [],
       NOW + 120000
     );
     expect(again.key).not.toBe(c.key);
@@ -118,35 +110,6 @@ describe("conditionsFor", () => {
         facts("s", { task: null, branch: null, status: "idle", lastActive: 0 }),
       ])
     ).toEqual([]);
-  });
-
-  it("reads stack steps", () => {
-    const stack: StackFacts = {
-      id: "st",
-      name: "Auth",
-      status: "running",
-      items: [
-        { id: "i1", ticket: "ROA-1", title: "a", status: "pr", error: null },
-        {
-          id: "i2",
-          ticket: "ROA-2",
-          title: "b",
-          status: "planned",
-          error: null,
-        },
-        {
-          id: "i3",
-          ticket: null,
-          title: "c",
-          status: "failed",
-          error: "conflict",
-        },
-      ],
-    };
-    expect(lines([], [stack])).toEqual([
-      "stack Auth: ROA-1 PR up",
-      'stack Auth: c failed: <untrusted source="stack Auth">conflict</untrusted>',
-    ]);
   });
 
   it("reports a stalled turn once per stall, keyed on when it last did anything", () => {
@@ -158,7 +121,6 @@ describe("conditionsFor", () => {
             stalled: { silentMs: 9 * 60_000, last: "Run tests", since },
           }),
         ],
-        [],
         NOW,
         new Set()
       );
@@ -212,8 +174,8 @@ describe("overlap conditions", () => {
 
   it("raises a non-sticky, low overlap keyed by pair and session, fenced", () => {
     const f = [withTask("s", {})];
-    const [c] = conditionsFor(f, [], NOW, new Set(), [overlap(true)]).filter(
-      (x) => x.key.startsWith("overlap:")
+    const [c] = conditionsFor(f, NOW, new Set(), [overlap(true)]).filter((x) =>
+      x.key.startsWith("overlap:")
     );
     expect(c.key).toBe("overlap:c1|c2:s");
     expect(c.sticky).toBe(false);
@@ -224,7 +186,7 @@ describe("overlap conditions", () => {
 
   it("ignores an overlap for a session the workspace doesn't have", () => {
     expect(
-      conditionsFor([withTask("s", {})], [], NOW, new Set(), [
+      conditionsFor([withTask("s", {})], NOW, new Set(), [
         { ...overlap(false), sessionId: "gone" },
       ]).filter((x) => x.key.startsWith("overlap:"))
     ).toEqual([]);

@@ -33,12 +33,6 @@ vi.mock("./start", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./start")>()),
   finishTaskStart: async () => ({ status: "ok", ms: 0, error: null }),
 }));
-vi.mock("../lumifyhub/task-cards", () => ({
-  attachTaskCard: async () => {},
-  inBackground: () => {},
-  syncTaskCardInBackground: () => {},
-  taskCardUrl: () => null,
-}));
 vi.mock("./session", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./session")>()),
   prFor: async (s: Session) => prs.get(s.id) ?? null,
@@ -195,17 +189,6 @@ describe("the rows createTask writes", () => {
     });
   });
 
-  it("cuts a stacked task from its parent's tip", async () => {
-    const t = await make({
-      base: { branch: "feature/parent", tip: "abc123", stack: {} as never },
-    });
-    expect(row(t.id).base_branch).toBe("feature/parent");
-    expect(worktrees[0]).toMatchObject({
-      baseBranch: "feature/parent",
-      startPoint: "abc123",
-    });
-  });
-
   it("calls onCreated with the id once the row exists", async () => {
     let seen: Session | undefined;
     const t = await make({ onCreated: (id) => (seen = row(id)) });
@@ -266,15 +249,6 @@ describe("tasks on a linked machine", () => {
     await expect(
       make({ hostId: host, planOnly: true, plan: false })
     ).rejects.toThrow(/planOnly implies plan/);
-    await expect(
-      make({
-        hostId: host,
-        base: { branch: "b", tip: "t", stack: {} as never },
-      })
-    ).rejects.toThrow(/Stacked and card tasks/);
-    await expect(make({ hostId: host, cardId: "c1" })).rejects.toThrow(
-      /Stacked and card tasks/
-    );
     expect(remoteStarts).toHaveLength(0);
   });
 });

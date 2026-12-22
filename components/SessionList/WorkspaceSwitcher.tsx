@@ -21,7 +21,6 @@ import * as DM from "@/components/ui/dropdown-menu";
 import { WorkspaceNameDialog } from "@/components/Workspaces";
 import { settingsUiActions } from "@/stores/settingsUi";
 import { taskLimitLabel } from "@/components/Workspaces/task-limit";
-import { WorkspaceLumifyHubItem } from "@/components/LumifyHub/MenuItems";
 import type { Workspace } from "@/lib/db";
 import {
   useCreateWorkspace,
@@ -39,7 +38,7 @@ import { useAddExistingProject } from "@/components/Projects/AddProject/useAddEx
 const icon = "mr-2 h-3.5 w-3.5";
 
 // The name at the top: pick a workspace (or all of them), and run the
-// current one: its orchestrator, clean-up, archive, LumifyHub link.
+// current one: its orchestrator, clean-up, archive.
 export function WorkspaceSwitcher({
   workspaces,
   current,
@@ -165,10 +164,6 @@ export function WorkspaceSwitcher({
                 <Archive className={icon} />
                 Archived
               </DM.DropdownMenuItem>
-              <WorkspaceLumifyHubItem
-                workspace={current}
-                Item={DM.DropdownMenuItem}
-              />
               <DM.DropdownMenuItem
                 onClick={() => {
                   remove.mutate(current.id);

@@ -12,7 +12,7 @@
 | `review-durability`          | The chat worker protocol, restart and reattach, idempotent sends, claims before side effects, migrations, the event loop                                                   |
 | `review-frontend`            | Phone first and 44px targets, light and dark, React Query, no AI-slop visuals, accessibility                                                                               |
 | `review-test-quality`        | Missing tests, tests that pass for the wrong reason, NODE_ENV and machine-specific traps                                                                                   |
-| `review-spec-compliance`     | Did it do what the task, card or PR asked, and nothing else                                                                                                                |
+| `review-spec-compliance`     | Did it do what the task or PR asked, and nothing else                                                                                                                      |
 | `review-finding-verifier`    | Confirms or rejects every finding with evidence                                                                                                                            |
 
 The rule that a PR merges only with a passing independent review of its head commit is stated in four places that must stay in sync: the task brief (`lib/tasks/brief.ts`), the orchestrator's brief (`lib/orchestrator/brief.ts`), the do-code-review skill, and the gate that enforces it (`lib/tasks/code-review.ts`, used by `sign_off` and stacks' `land`).

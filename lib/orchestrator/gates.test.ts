@@ -29,9 +29,6 @@ const input = (over: Partial<GateInput> = {}): GateInput => ({
   blocked: null,
   waitingOn: null,
   ruleBreaks: [],
-  fromCard: false,
-  scope: null,
-  stackRefusal: null,
   codeReview: { refusal: null, wait: null },
   ...over,
 });
@@ -126,42 +123,14 @@ describe("the merge gates", () => {
     );
   });
 
-  it("scope: rule breaks fail; a card task needs a passing scope check", () => {
+  it("scope: rule breaks fail", () => {
     expect(
       gate(input({ ruleBreaks: ["it changes only lockfiles"] }), "scope")
     ).toMatchObject({
       state: "fail",
       reason: "it changes only lockfiles",
     });
-    expect(gate(input({ fromCard: true }), "scope").state).toBe("wait");
-    expect(
-      gate(
-        input({
-          fromCard: true,
-          scope: check({
-            kind: "scope",
-            status: "block",
-            detail: "adds billing",
-          }),
-        }),
-        "scope"
-      )
-    ).toMatchObject({
-      state: "fail",
-      reason: expect.stringContaining(
-        'out of scope: <untrusted source="scope check">adds billing</untrusted>'
-      ),
-    });
-    expect(
-      gate(input({ fromCard: true, scope: check({ kind: "scope" }) }), "scope")
-        .state
-    ).toBe("pass");
-  });
-
-  it("stack: the parent must have merged", () => {
-    expect(
-      gate(input({ stackRefusal: "sign off ROA-1 first" }), "stack").state
-    ).toBe("fail");
+    expect(gate(input(), "scope").state).toBe("pass");
   });
 
   it("code-review: attribution fails it, and an unreviewed head is left to the review gate", () => {
@@ -307,6 +276,10 @@ describe("the plain diff rules", () => {
     expect(ruleBreaks([f("package-lock.json"), f("package.json")], "")).toEqual(
       []
     );
+    expect(ruleBreaks([f(".agentos/plan.md"), f("src/a.ts")], "")[0]).toContain(
+      "task state under .agentos/ (.agentos/plan.md)"
+    );
+    expect(ruleBreaks([f("src/.agentos-notes.md")], "")).toEqual([]);
     expect(ruleBreaks([f("docs/x", "../../../etc/passwd")], "")).toEqual([
       "docs/x links outside the repository (to ../../../etc/passwd)",
     ]);
@@ -336,7 +309,7 @@ describe("counting a gate's failures", () => {
   const A = "a".repeat(40);
   const B = "b".repeat(40);
 
-  it.each(["ci", "review", "code-review", "blocked", "scope", "stack"])(
+  it.each(["ci", "review", "code-review", "blocked", "scope"])(
     "counts %s once per head, and a second head as the second failure",
     (gate) => {
       const task = `count-${gate}`;

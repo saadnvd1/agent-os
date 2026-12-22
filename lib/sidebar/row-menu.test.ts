@@ -18,7 +18,6 @@ const base: RowMenuInput = {
   row: { task: undefined, wakesAt: undefined, settled: undefined },
   remote: false,
   canOpenInTab: true,
-  hasCard: false,
   recipeRun: false,
   hasWorkspace: true,
   machineTargets: 0,

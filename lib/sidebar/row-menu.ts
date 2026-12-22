@@ -12,7 +12,6 @@ export type RowMenuItem =
   | "select"
   | "open-tab"
   | "open-pr"
-  | "card"
   | "open-recipe"
   | "copy-link"
   | "share"
@@ -63,7 +62,6 @@ export interface RowMenuInput {
   // A linked machine runs it: what can't reach it yet is left out.
   remote: boolean;
   canOpenInTab: boolean;
-  hasCard: boolean;
   recipeRun: boolean;
   hasWorkspace: boolean;
   machineTargets: number;
@@ -122,7 +120,6 @@ export function rowMenu(input: RowMenuInput): RowMenuPlan {
     ...group("open", [
       input.canOpenInTab && "open-tab",
       !!s.pr_url && "open-pr",
-      input.hasCard && "card",
       input.recipeRun && "open-recipe",
     ]),
     ...group("share", [

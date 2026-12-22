@@ -130,7 +130,7 @@ export function armTask(task: Session): void {
 
 // A fast task merges the moment it's armed, if its PR is open.
 async function armedNow(workspaceId: string, task: Session): Promise<string> {
-  const verdict = await judge(workspaceId, task, false, { count: false });
+  const verdict = await judge(workspaceId, task, { count: false });
   if (!verdict.ok)
     return `Armed ${task.name} (fast project); not merged yet.\n${verdict.text}\nIt stays armed and merges once that is fixed.`;
   await merge(workspaceId, task, verdict, defaults);
@@ -166,7 +166,6 @@ function fingerprint(
     pr.mergeable,
     (f.task?.ciSettleIn ?? 0) > 0,
     getCheck(task.id, head, "review")?.status,
-    getCheck(task.id, head, "scope")?.status,
     pr.attribution,
     f.task?.blocked,
     f.status,
@@ -266,7 +265,7 @@ async function mergeOne(
   looked.set(task.id, { fp, at: now });
 
   if (!stillArmed(workspaceId, task.id)) return;
-  const verdict = await deps.judge(workspaceId, task, false, { count: false });
+  const verdict = await deps.judge(workspaceId, task, { count: false });
   if (verdict.ok) return merge(workspaceId, task, verdict, deps);
   if (verdict.wait) {
     // CI is green and no one has reviewed this commit: start it, as land does.

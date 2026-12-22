@@ -56,12 +56,6 @@ function sessionLine(f: SessionFacts): string {
     parts.push(
       `${f.waits.by.map((n) => untrusted(f.name, n)).join(", ")} waiting on it`
     );
-  if (f.stack) {
-    const card = f.stack.ticket ? ` ${f.stack.ticket}` : "";
-    parts.push(
-      `stack "${f.stack.name}" ${f.stack.position}/${f.stack.of}${card} ${f.stack.status}`
-    );
-  }
   return parts.join(" | ");
 }
 
@@ -75,7 +69,6 @@ const plainIdle = (f: SessionFacts) =>
   !f.task &&
   !f.plan &&
   !f.group &&
-  !f.stack &&
   !f.compacting &&
   !f.waits?.on.length &&
   !f.waits?.by.length;

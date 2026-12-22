@@ -14,12 +14,6 @@ vi.mock("../status-detector", () => ({
     capturePane: async () => "",
   },
 }));
-vi.mock("../lumifyhub/task-cards", () => ({
-  attachTaskCard: async () => {},
-  inBackground: () => {},
-  syncTaskCardInBackground: () => {},
-  taskCardUrl: () => null,
-}));
 
 const { db, insertSessionRow } = await import("../db");
 const { createProject } = await import("../projects");

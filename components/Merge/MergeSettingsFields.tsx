@@ -69,7 +69,7 @@ export function MergeSettingsFields({
       }
       help={
         key === "delete_remote_branch"
-          ? "Never main, master, or a branch a stacked task still targets."
+          ? "Never main, master or HEAD."
           : "Never one with uncommitted work or commits the merge didn't include."
       }
       value={
@@ -89,7 +89,7 @@ export function MergeSettingsFields({
       <SelectSetting
         id={`${idPrefix}-method`}
         label="Merge method"
-        help="How sign-off, Done, Land and external PRs merge. If GitHub refuses it, the merge fails and says so; it never falls back to another method."
+        help="How sign-off, Done and external PRs merge. If GitHub refuses it, the merge fails and says so; it never falls back to another method."
         value={settings.method ?? INHERIT}
         options={[
           inheritOption("method", METHOD_LABEL[inherited.method]),

@@ -58,8 +58,7 @@ launches; a restart in the middle resumes it. A failed setup shows on the task
 and is in the agent's first prompt (redacted, as data).
 
 Tasks don't review their own PRs. The orchestrator's independent review of
-the PR's exact head commit is the one review: `sign_off` and a stack's
-**Land** refuse a PR without a passing one, and a PR body with AI
+the PR's exact head commit is the one review: `sign_off` refuses a PR without a passing one, and a PR body with AI
 attribution. A head AgentOS rebased itself is covered by the review of the
 head it rebased while the PR's own patch is unchanged. A task may still run
 `/do-code-review` (the project's `.claude/skills/do-code-review`, or Claude
@@ -120,7 +119,7 @@ orchestrator started has a small orchestrator icon on its row. A purple dot mark
 finished or changed since you last opened it. Search matches
 titles and project names, and the project filter narrows the list to one
 project and holds that project's own actions: new session, terminal, dev
-server, settings, board, workspace.
+server, settings, workspace.
 
 Every session has its own readable address, `/s/<name>-<id8>` (for example
 `/s/web-perf-audit-920654a6`): open it in a new tab, on a phone or from a
@@ -148,7 +147,7 @@ phone the sections are a list, then the one you open.
 Rows move the moment a session changes state: the server pushes every change
 over `/ws/status` (behind the same device gate as the terminal). The same
 stream says when anything else on screen changed: database triggers mark the
-tables written (sessions, stacks, schedules, asks, bus messages and more,
+tables written (sessions, schedules, asks, bus messages and more,
 whoever wrote them), and the git panel's folders are polled once on the
 server for every viewer. The browser refetches only what moved, so an idle tab
 makes about one request a minute instead of forty. Messages are numbered: a

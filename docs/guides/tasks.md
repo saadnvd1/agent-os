@@ -1,6 +1,6 @@
 ---
 title: Tasks
-description: Hand work to an agent that ends in a pull request: queued tasks, sign-off and merge, stacked cards, and plans split into pieces.
+description: Hand work to an agent that ends in a pull request: queued tasks, sign-off and merge, and plans split into pieces.
 order: 5
 ---
 
@@ -49,7 +49,7 @@ to another method. The project's settings show a method its repository has
 turned off. `delete_remote_branch` and `delete_worktree` (both on by default)
 delete the branch on origin and the local worktree with its branch after a
 merge. With either on, `main`, `master` and `HEAD` are never deleted, nor a
-branch a stacked task still targets, nor a worktree holding uncommitted work
+worktree holding uncommitted work
 or commits the merge didn't include. The most specific setting wins: the
 project's, then `agentos.json`, then the global one.
 
@@ -193,28 +193,6 @@ records what it says: finished or moved, a plan written there (copied to
 Opening the task list only reads. A machine that can't be reached leaves its
 mirrors as they were and shows the error on their rows.
 
-## Stacks
-
-A project whose board is linked to LumifyHub can run the whole board as
-**stacked** tasks: **Tasks → From the board → Run as stack** shows the plan
-first, then starts it. A card starts as soon as every card it's blocked by has
-a PR open (not merged), on top of the card it depends on most: its branch is
-cut from that card's pushed branch, and its PR targets it, so each PR shows
-only its own commits. At most three run at once without a PR (adjustable).
-
-Merging goes bottom-up. Signing off a card whose parent hasn't merged is
-refused; after a parent merges, every card stacked on it (grandchildren
-included) is rebased and its PR retargeted, and its agent is told. This works
-with every merge method: only the child's own commits are replayed onto the
-default branch, whether the parent was squashed, rebased or merged with a
-merge commit. **Land**
-merges every PR in order after checking all of them are open and green, and
-waits for each restacked PR's checks before merging it. A chat card's agent
-is stopped between turns before anything merges (Land waits up to 5 minutes
-for a running turn, and refuses, naming the card, if it doesn't end), and
-what it's sent during the land waits in its queue. A conflict stops on
-that card with the exact command to fix it.
-
 ## Plans in pieces
 
 A plan ends with a `## Pieces` block, one piece by default. AgentOS accepts
@@ -274,7 +252,7 @@ dependency isn't met yet can be claimed too; only waiting pieces can.
 Every start records who: `started_by` (the session that started it, empty for a
 person), `parent_session_id` (the session it came from; a plan's pieces point
 at the planning task) and `started_via` (session, orchestrator, person, plan,
-schedule, recipe, stack or remote). `aos task` and `aos spawn` run from inside
+schedule, recipe or remote). `aos task` and `aos spawn` run from inside
 a session record that session, found by its id or, without one, by the
 worktree the command runs in. Every plan approval, a plain Approve included,
 is written to the task's brief, so its review judges the PR as the

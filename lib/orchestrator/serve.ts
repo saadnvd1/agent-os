@@ -10,8 +10,6 @@ import {
   resurrect,
   moveTaskTo,
   send,
-  stack,
-  stackStatus,
   setGroup,
   startSession,
   startTask,
@@ -25,7 +23,6 @@ import { describeClaims, liveClaims } from "../claims";
 import { repoKey } from "../git-remote";
 import { expandHome } from "../tasks/session";
 import { workspaceProjects } from "./brief";
-import { readCards } from "./cards";
 import { readLogs } from "./logs";
 import { describeSessions } from "./describe";
 import { sessionFacts } from "./facts";
@@ -42,7 +39,6 @@ import { sweepArm, sweepDryRun } from "./sweep-arm";
 import { PAUSED_REFUSAL } from "./pause";
 import { readSession } from "./read";
 import { reviewTarget, signOffTarget } from "./external-gates";
-import { land } from "./signoff";
 import { arm, disarm } from "./armed";
 import { quickChange, quickPR } from "./quick";
 import { review } from "./review";
@@ -71,8 +67,6 @@ const ACTING = new Set<ToolName>([
   "recipe_update",
   "quick_change",
   "quick_pr",
-  "stack",
-  "land",
   "drop",
   "resurrect",
   "move",
@@ -141,8 +135,6 @@ export async function runTool(
       const a = p(tool, raw);
       return readSession(w, a.session, a.lines);
     }
-    case "cards":
-      return readCards(w, p(tool, raw).board);
     case "logs": {
       const a = p(tool, raw);
       return readLogs(w, a);
@@ -237,14 +229,6 @@ export async function runTool(
       );
       return `${opened.text}\n${reviewing}`;
     }
-    case "stack": {
-      const a = p(tool, raw);
-      return stack(w, a.target, a.plan_only);
-    }
-    case "stack_status":
-      return stackStatus(w, p(tool, raw).id);
-    case "land":
-      return land(w, p(tool, raw).id);
     case "drop": {
       const a = p(tool, raw);
       return drop(w, a.task, a.reason);

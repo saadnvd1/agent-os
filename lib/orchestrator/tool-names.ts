@@ -12,7 +12,6 @@ const name = <T extends string>(tool: T) =>
 export const TOOL_NAMES = {
   sessions: name("sessions"),
   read: name("read"),
-  cards: name("cards"),
   logs: name("logs"),
   send: name("send"),
   orchestrators: name("orchestrators"),
@@ -23,9 +22,6 @@ export const TOOL_NAMES = {
   set_group: name("set_group"),
   quick_change: name("quick_change"),
   quick_pr: name("quick_pr"),
-  stack: name("stack"),
-  stack_status: name("stack_status"),
-  land: name("land"),
   approve_plan: name("approve_plan"),
   plan_pieces: name("plan_pieces"),
   drop: name("drop"),

@@ -694,7 +694,7 @@ export class ChatHost {
     switch (cmd.type) {
       case "send": {
         if (this.sent.has(cmd.id) || this.gate.refuses(cmd)) return;
-        // Sent just as a move or Land took hold (lib/chat/hold): it waits
+        // Sent just as a move took hold (lib/chat/hold): it waits
         // in the queue rather than start a turn the stop would cut short.
         // Or for the current worker that takes over from a retiring one.
         const held = isHeld(this.session.id);

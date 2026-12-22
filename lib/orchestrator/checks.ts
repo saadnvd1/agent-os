@@ -9,7 +9,7 @@ import { notifyStatusChanged } from "../status/hub";
 import { markAllStatusDirty, markStatusDirty } from "../status/dirty";
 
 // ci: when the check count on a commit last changed, for settling.
-export type CheckKind = "review" | "scope" | "ci";
+export type CheckKind = "review" | "ci";
 // running: under way. pass / block: done. error: the check itself failed.
 export type CheckStatus = "running" | "pass" | "block" | "error";
 

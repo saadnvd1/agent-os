@@ -327,24 +327,6 @@
       "added": "2026-10-31"
     },
     {
-      "id": "tasks-stacks",
-      "title": "Run a board as a stack",
-      "body": "In a project linked to a board, Run as stack starts the cards as stacked PRs, and Land merges them in order.",
-      "guide": {
-        "file": "tasks",
-        "anchor": "stacks"
-      },
-      "added": "2026-10-31",
-      "media": {
-        "kind": "image",
-        "src": "/tips/tasks-stacks.webp",
-        "srcDark": "/tips/tasks-stacks-dark.webp",
-        "alt": "A stack of pull requests listed in order under one stack.",
-        "width": 768,
-        "height": 480
-      }
-    },
-    {
       "id": "schedule-first",
       "title": "Start work on a timer",
       "body": "Schedules in the sidebar's ⋯ menu runs a prompt every day, every few hours, or once.",

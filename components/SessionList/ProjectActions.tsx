@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  KanbanSquare,
   LayoutGrid,
   ListTodo,
   Pencil,
@@ -12,7 +11,6 @@ import {
   Trash2,
 } from "lucide-react";
 import * as DM from "@/components/ui/dropdown-menu";
-import { ProjectBoardItem } from "@/components/LumifyHub/MenuItems";
 import type { ProjectWithRepositories } from "@/lib/projects";
 import {
   useMoveProjectToWorkspace,
@@ -32,7 +30,7 @@ export interface ProjectActionHandlers {
 const icon = "mr-2 h-3.5 w-3.5";
 
 // What used to live on a project's row: start work in it, its settings,
-// its board, its workspace.
+// its workspace.
 export function ProjectActions({
   project,
   handlers,
@@ -85,13 +83,6 @@ export function ProjectActions({
         <Pencil className={icon} />
         Rename
       </Item>
-      {real && project.lh_board_name && (
-        <Item disabled>
-          <KanbanSquare className={icon} />
-          Board: {project.lh_board_name}
-        </Item>
-      )}
-      {real && <ProjectBoardItem project={project} Item={Item} />}
       {real &&
         workspaces
           .filter((w) => w.id !== project.workspace_id)

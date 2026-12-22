@@ -9,11 +9,9 @@ import { reattachChats } from "./lib/chat/runner";
 import { setTurnEndHook } from "./lib/chat/registry";
 import { analystTurnEndHook, resumeAnalystLinks } from "./lib/analyst";
 import { serveChatSocket } from "./lib/chat/socket";
-import { startStackWatcher } from "./lib/stacks";
+import { startQueueWatcher } from "./lib/tasks/queue-watcher";
 import { startPauseWatcher } from "./lib/tasks/pause";
 import { startConversationBackfill } from "./lib/search/conversations/backfill";
-import { setStartGate } from "./lib/stacks/tick";
-import { stackStartGate } from "./lib/orchestrator/brakes";
 import { buildId } from "./lib/build";
 import { startOrchestratorWatcher } from "./lib/orchestrator/watcher";
 import { startWaitWatcher } from "./lib/bus/waits/tick";
@@ -422,7 +420,7 @@ app.prepare().then(async () => {
       "> WARNING: AGENTOS_AUTH=off and listening beyond loopback. Anyone who can reach this port gets a shell."
     );
   }
-  // A demo starts nothing on its own: no agents, tasks, stacks or schedules.
+  // A demo starts nothing on its own: no agents, tasks or schedules.
   if (demo) {
     console.log("> Demo mode: agents don't run, and nothing runs code");
     // Visitors share it: back to the seed every few minutes, while serving.
@@ -498,9 +496,8 @@ app.prepare().then(async () => {
       console.error("Resuming held task starts failed:", error);
     }
   }, 60_000);
-  // Stacks start their next cards from here; their state is in the database.
-  setStartGate(stackStartGate);
-  if (process.env.AGENTOS_STACKS !== "off") startStackWatcher();
+  // Queued tasks start from here; their state is in the database.
+  if (process.env.AGENTOS_QUEUE !== "off") startQueueWatcher();
   // Each workspace's orchestrator hears about its sessions as events.
   if (process.env.AGENTOS_ORCHESTRATOR !== "off") startOrchestratorWatcher();
   // Sessions waiting on each other (aos send --await, aos wait).

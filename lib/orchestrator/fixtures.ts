@@ -19,7 +19,6 @@ export const facts = (
   lastActive: NOW,
   branch: "feature/add-auth",
   task: { state: "working", pr: null, blocked: null },
-  stack: null,
   ...over,
 });
 

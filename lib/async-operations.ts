@@ -21,6 +21,14 @@ export function runInBackground(task: BackgroundTask, taskName: string): void {
   });
 }
 
+/** Fire and forget, with the failure logged against what was being done. */
+export function inBackground(what: string, fn: () => Promise<unknown>): void {
+  fn().catch((error) => {
+    const reason = error instanceof Error ? error.message : String(error);
+    console.error(`[background] ${what}: ${reason}`);
+  });
+}
+
 /**
  * Run multiple tasks in parallel in the background.
  * All tasks run concurrently for speed.

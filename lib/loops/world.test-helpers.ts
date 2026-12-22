@@ -79,7 +79,6 @@ export async function makeWorld(
       lastActive: 0,
       branch: "feature/x",
       task: { state: "working", pr: null, blocked: null },
-      stack: null,
     } as unknown as SessionFacts,
   };
   world.fact.lastActive = world.t - 10 * 60_000;

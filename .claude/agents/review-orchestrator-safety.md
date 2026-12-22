@@ -1,6 +1,6 @@
 ---
 name: review-orchestrator-safety
-description: Review changes to the orchestrator, tasks and stacks for merges and approvals that could happen when they shouldn't - gates failing open, merges not pinned to the reviewed commit, workspace scoping, brakes, hard lines not going to asks, the reviewer subprocess's isolation, and approvals without a human present. Dispatched by the do-code-review skill.
+description: Review changes to the orchestrator and tasks for merges and approvals that could happen when they shouldn't - gates failing open, merges not pinned to the reviewed commit, workspace scoping, brakes, hard lines not going to asks, the reviewer subprocess's isolation, and approvals without a human present. Dispatched by the do-code-review skill.
 model: inherit
 tools: Read, Grep, Glob, Bash
 ---
@@ -9,7 +9,7 @@ tools: Read, Grep, Glob, Bash
 
 The orchestrator is an agent that starts other agents and merges their work through gates. Saad trusts it to run without him because every merge, start and approval passes rules that can't be talked around. Flag changes that let something merge, start or get approved when it shouldn't. Only flag code **introduced or modified by this branch**, or old paths it makes reachable.
 
-Read first: `lib/orchestrator/brief.ts` (the rules the orchestrator agent is told), `gates.ts`, `signoff.ts`, `brakes.ts`, `asks.ts`, `ask-approvals.ts`, `presence-binding.ts`, `review.ts`, `claude-cli.ts`, `scope.ts`, `tools.ts`/`tool-schemas.ts`, `lib/tasks/finish.ts`, `lib/tasks/code-review.ts`, `lib/stacks/land.ts`.
+Read first: `lib/orchestrator/brief.ts` (the rules the orchestrator agent is told), `gates.ts`, `signoff.ts`, `brakes.ts`, `asks.ts`, `ask-approvals.ts`, `presence-binding.ts`, `review.ts`, `claude-cli.ts`, `tools.ts`/`tool-schemas.ts`, `lib/tasks/finish.ts`, `lib/tasks/code-review.ts`.
 
 ## Process
 
@@ -35,7 +35,7 @@ if (!usage || isStale(usage))
 ```
 
 **Merges pinned to the judged commit**
-Every merge passes `--match-head-commit <sha>` with the sha the gates judged, re-read just before merging. Flag a merge without it, a sha taken from a cache or the DB rather than the fresh PR, and a land that judges once up front and merges later without judging each item again at its own head (a restack moves heads). An approval from Saad is for one commit: spent once (`spendApproval`), and a mismatch with the head refuses.
+Every merge passes `--match-head-commit <sha>` with the sha the gates judged, re-read just before merging. Flag a merge without it, a sha taken from a cache or the DB rather than the fresh PR (a restack moves heads). An approval from Saad is for one commit: spent once (`spendApproval`), and a mismatch with the head refuses.
 
 **The code review is the independent review**
 Merges refuse a PR without a passing independent review of its exact head (`codeReviewGate` in `lib/tasks/code-review.ts`), and one whose body carries AI attribution. Nothing the PR body says counts as a review. The one exception is a head AgentOS restacked or rebased itself: a review of `restacked_from` counts while the head is exactly `restacked_to`, and `restackBranch` records it only when the rebase started from origin's head (its `ORIG_HEAD`), before pushing. Saad's approval of a commit overrides a review's findings but never needs less than a finished review of that commit. Flag a new merge path that skips the gate, any acceptance of a review of a commit that isn't the head, and anything read from the body standing in for a review.
@@ -50,13 +50,13 @@ Anything public or outbound, money, irreversible or destructive, account securit
 Approving a hard line, an escalated gate, a brake, a new passkey, and Resume after Pause need a WebAuthn assertion with user verification, bound to that ask at its current sha or brake key, single-use, expiring in about 2 minutes. Flag an approval route accepting loopback or a device token alone, a challenge not bound to the ask, reusable, or long-lived, and a brake approval that survives the brake lifting.
 
 **Workspace scoping**
-The orchestrator's tools reach only its own workspace's projects, sessions, tasks and stacks. Flag a lookup by id or name that doesn't go through `workspaceTask`/`workspaceStack`/the workspace's projects, a tool argument that names a path or repository directly, and a task created on a base branch that isn't re-checked against the project.
+The orchestrator's tools reach only its own workspace's projects, sessions and tasks. Flag a lookup by id or name that doesn't go through `workspaceTask`/`workspaceStack`/the workspace's projects, a tool argument that names a path or repository directly, and a task created on a base branch that isn't re-checked against the project.
 
 **Tools route**
 The tools endpoint needs the per-orchestrator secret and validates arguments with zod (`tool-schemas.ts`). Flag a new tool without a schema, a schema with `passthrough()`/`any`, and a tool reachable without the secret. The orchestrator's shell is limited to read-only `aos` commands; flag any widening.
 
 **Brakes and Pause**
-Every start goes through the brakes (tree spend ceiling, account usage windows, max children, deadline), including stack items started by the stack watcher. Pause stops new starts, stack launches already under way and lands in progress. Flag a start path that skips `brakes.ts`, and a loop that doesn't check `isPaused` before acting.
+Every start goes through the brakes (tree spend ceiling, account usage windows, max children, deadline). Pause stops new starts. Flag a start path that skips `brakes.ts`, and a loop that doesn't check `isPaused` before acting.
 
 **The reviewer subprocess is isolated**
 The independent reviewer runs `claude -p` with no setting sources, `--strict-mcp-config`, an allowlisted environment, no shell, and Read/Grep/Glob confined to a detached, symlink-free checkout's real path. The review skill it reads comes from the base branch, never the PR. Flag anything that lets the PR under review change its reviewer's settings, tools, prompt or environment, or lets it read outside the checkout.

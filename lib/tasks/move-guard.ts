@@ -1,7 +1,6 @@
 /**
  * Tasks that can't move: one waiting on a person (an escalated gate or an
- * open ask), on a LumifyHub card, or in a stack. A task an orchestrator
- * started does move: its state is re-keyed to the new session (move-carry),
+ * open ask). A task an orchestrator started does move: its state is re-keyed to the new session (move-carry),
  * and the machine it lands on holds it for that orchestrator's device
  * (held.ts), so nothing there merges it.
  */
@@ -16,9 +15,7 @@ import { orchestratorOf } from "./starter";
 export function isOrchestrated(session: Session): boolean {
   if (orchestratorOf(session.started_by) || session.held_by_device) return true;
   return !!db
-    .prepare(
-      `SELECT 1 FROM orchestrator_starts WHERE kind != 'stack' AND target = ? LIMIT 1`
-    )
+    .prepare(`SELECT 1 FROM orchestrator_starts WHERE target = ? LIMIT 1`)
     .get(session.id);
 }
 
@@ -45,15 +42,5 @@ export function moveRefusal(session: Session): string | null {
     )
     .get(session.id, taskSubject(session.id));
   if (ask) return "It has an open ask waiting on you, so it stays here";
-  const row = db
-    .prepare(
-      `SELECT lh_card_id,
-         EXISTS (SELECT 1 FROM stack_items WHERE session_id = s.id) AS stacked
-       FROM session_rows s WHERE id = ?`
-    )
-    .get(session.id) as
-    { lh_card_id: string | null; stacked: number } | undefined;
-  if (row?.lh_card_id) return "Card tasks run on this machine only for now";
-  if (row?.stacked) return "Stacked tasks run on this machine only for now";
   return null;
 }

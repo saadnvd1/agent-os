@@ -3,10 +3,8 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { useDocsWorkspace } from "@/data/lumifyhub/docs";
 import { useFreshStart, usePinSession } from "@/data/sessions";
 import { useOrchestratorsQuery } from "@/data/orchestrators";
-import { docsUiActions } from "@/stores/docsUi";
 import { visibleSessionIds } from "@/lib/sidebar/visible-order";
 import type { OrchestratorOverview } from "@/lib/orchestrator/overview";
 import { useSessionListMutations } from "./hooks/useSessionListMutations";
@@ -57,9 +55,6 @@ export function SessionList({
   const { data: agentProbes } = useAgentStatusQuery();
   const [dialog, setDialog] = useState<SidebarDialog | null>(null);
   const addProject = useAddProject();
-  const docsWorkspace = useDocsWorkspace(
-    data.sessions.find((s) => s.id === activeSessionId)?.project_id
-  );
 
   const orderedIds = useMemo(
     () =>
@@ -139,7 +134,6 @@ export function SessionList({
       queuedByWorkspace: data.queuedByWorkspace,
       rollups: data.rollupByOrchestrator,
       orchestratorNames: data.orchestratorNames,
-      cardUrl: data.taskCardUrl,
     }),
     [
       handlers,
@@ -154,7 +148,6 @@ export function SessionList({
       data.queuedByWorkspace,
       data.rollupByOrchestrator,
       data.orchestratorNames,
-      data.taskCardUrl,
     ]
   );
 
@@ -167,9 +160,6 @@ export function SessionList({
         onAddProject={addProject}
         onKillAll={() => setDialog({ kind: "killAll" })}
         onManageHosts={() => setDialog({ kind: "hosts" })}
-        onOpenDocs={
-          docsWorkspace ? () => docsUiActions.open(docsWorkspace.id) : undefined
-        }
         pinControls={pinControls}
       />
       <div className="flex flex-wrap gap-2 px-3 pb-2">
