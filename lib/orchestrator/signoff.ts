@@ -49,10 +49,9 @@ import {
   noApprovalsOn,
   recordAutoApprovalOnce,
 } from "../approvals/no-approvals";
-import { isPaused } from "./pause";
 import { commitTime, fetchRefs, repoOf } from "./repo";
 import { repoHasCI } from "./repo-ci";
-import { DIFF_CAP, review } from "./review";
+import { DIFF_CAP } from "./review";
 import { workspaceTask } from "./targets";
 import { ciSettleIn, waitingState } from "./task-state";
 import { owner, Owner } from "../owner";
