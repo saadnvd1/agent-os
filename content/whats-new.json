@@ -2277,7 +2277,7 @@
       "date": "2026-12-21",
       "kind": "improved",
       "area": "AgentOS",
-      "text": "Removed the aTerm and LumifyHub links and the LumifyHub board and stacks features, which no longer exist.",
+      "text": "Removed the sidebar credit links and the board and stacks features, which no longer had a service behind them.",
       "url": "https://github.com/saadnvd1/agent-os/pull/652"
     }
   ]
