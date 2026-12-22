@@ -151,11 +151,7 @@ console.log(JSON.stringify({ title: "T", description: "D" }));
       expect(out).toEqual({ title: "T", description: "D" });
       const seen = JSON.parse(fs.readFileSync(record, "utf8"));
       // The helper role's model, and nothing from the repository.
-      expect(seen.args).toEqual([
-        "--print",
-        "--model",
-        "claude-haiku-5-5",
-      ]);
+      expect(seen.args).toEqual(["--print", "--model", "claude-haiku-5-5"]);
       expect(seen.input).toContain(`<untrusted source="commit subjects">`);
       expect(seen.input).toContain(`add $(touch ${marker})`);
       expect(fs.existsSync(marker)).toBe(false);
