@@ -2263,6 +2263,22 @@
       "area": "Models",
       "text": "You can now choose models from other providers when starting a new session or chat.",
       "url": "https://github.com/saadnvd1/agent-os/pull/645"
+    },
+    {
+      "id": 650,
+      "date": "2026-12-21",
+      "kind": "new",
+      "area": "Models",
+      "text": "You can now pick Opus and Sonnet 5.6, Haiku 5.5, Fable 5.2, and the GPT-6.x Codex models.",
+      "url": "https://github.com/saadnvd1/agent-os/pull/650"
+    },
+    {
+      "id": 652,
+      "date": "2026-12-21",
+      "kind": "improved",
+      "area": "AgentOS",
+      "text": "Removed the aTerm and LumifyHub links and the LumifyHub board and stacks features, which no longer exist.",
+      "url": "https://github.com/saadnvd1/agent-os/pull/652"
     }
   ]
 }
