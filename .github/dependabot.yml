@@ -1,3 +1,5 @@
+# Security updates only: a limit of 0 turns off routine version PRs, and
+# Dependabot security PRs ignore it.
 version: 2
 updates:
   # pnpm-lock.yaml is read through the npm ecosystem.
@@ -10,7 +12,7 @@ updates:
     # Matches minimumReleaseAge (7 days) in pnpm-workspace.yaml.
     cooldown:
       default-days: 7
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 0
     labels: [dependencies, javascript]
     groups:
       npm-minor-patch:
@@ -24,7 +26,7 @@ updates:
       timezone: America/Chicago
     cooldown:
       default-days: 7
-    open-pull-requests-limit: 3
+    open-pull-requests-limit: 0
     labels: [dependencies]
     groups:
       actions-minor-patch:

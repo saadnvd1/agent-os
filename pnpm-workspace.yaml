@@ -14,6 +14,7 @@ overrides:
   "cross-spawn@>=7 <7.1.2": 7.1.2
   "vite@>=8.3.0 <8.3.7": 8.3.8
   "semver@>=6.0.0 <6.3.2": 6.3.2
+  "semver@>=7.0.0 <7.8.6": 7.8.6
 
 # A version must be at least 7 days old (minutes) to be installed, and a
 # frozen install checks the lockfile against this too. An urgent security fix
