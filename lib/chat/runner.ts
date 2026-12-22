@@ -391,7 +391,7 @@ function refuseAway(sessionId: string): void {
   if (away) throw new Error(away);
 }
 
-// Held since the caller last looked (a move or Land began while a worker
+// Held since the caller last looked (a move began while a worker
 // started): the message waits in the queue instead of starting a turn.
 function queuedIfHeld(
   sessionId: string,
@@ -445,7 +445,7 @@ export async function sendChat(
       : typed;
   const id = input.id ?? `user-${Date.now()}-${randomUUID().slice(0, 5)}`;
   // Its worktree is still being set up, its task hasn't launched (held by
-  // Pause, say), or it's moving or landing: the message waits its turn.
+  // Pause, say), or it's moving: the message waits its turn.
   if (settingUp(sessionId) || launchPending(sessionId) || chatHold(sessionId)) {
     enqueue(sessionId, {
       id,

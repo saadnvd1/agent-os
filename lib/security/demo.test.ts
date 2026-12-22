@@ -74,7 +74,6 @@ describe("demo gate: refused", () => {
     ["heavy lease", "/api/load/heavy/lease"],
     ["schedule run", "/api/schedules/abc/run"],
     ["host test", "/api/hosts/abc/test"],
-    ["card run", "/api/lumifyhub/cards/abc/run"],
     ["chat message", "/api/sessions/abc/messages"],
   ])("%s (POST %s)", (_, url) => {
     expect(allows("POST", url)).toBe(false);
@@ -94,7 +93,7 @@ describe("demo gate: refused", () => {
     expect(allows("GET", "/api/agents/status")).toBe(false);
     expect(allows("GET", "/api/hosts")).toBe(false);
     expect(allows("GET", "/api/projects/browse")).toBe(false);
-    expect(allows("GET", "/api/lumifyhub/callback")).toBe(false);
+    expect(allows("GET", "/api/mcp-auth/callback")).toBe(false);
     expect(allows("GET", "/api/sessions/abc/claude-session")).toBe(false);
     expect(allows("GET", "/api/sessions/done-idle")).toBe(false);
     expect(allows("GET", "/api/projects/detect")).toBe(false);

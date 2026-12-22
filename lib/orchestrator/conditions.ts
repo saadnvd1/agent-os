@@ -8,7 +8,7 @@
  */
 
 import { runForSession } from "../recipes/store";
-import { db, type StackItemStatus, type StackStatus } from "../db";
+import { db } from "../db";
 import { isFinished, type TaskPR } from "../tasks/state";
 import { eventLine } from "../claims/overlapText";
 import type { SessionOverlap } from "../claims/mine";
@@ -18,7 +18,7 @@ import { untrusted } from "./untrusted";
 
 export interface Condition {
   key: string;
-  // The session or stack item it's about, to forget it once that's gone.
+  // The session it's about, to forget it once that's gone.
   subject: string;
   line: string;
   sticky: boolean;
@@ -26,19 +26,6 @@ export interface Condition {
   low?: boolean;
   // Someone is waiting: news even on the subject's first look.
   waiting?: boolean;
-}
-
-export interface StackFacts {
-  id: string;
-  name: string;
-  status: StackStatus;
-  items: {
-    id: string;
-    ticket: string | null;
-    title: string;
-    status: StackItemStatus;
-    error: string | null;
-  }[];
 }
 
 // How long after a task's turn ended with no PR before it is news: longer
@@ -160,40 +147,6 @@ function sessionConditions(
   return out;
 }
 
-const STEP: Partial<Record<StackItemStatus, string>> = {
-  running: "started",
-  pr: "PR up",
-  merged: "merged",
-  failed: "failed",
-  held: "held",
-};
-
-function stackConditions(s: StackFacts): Condition[] {
-  const out: Condition[] = [];
-  for (const item of s.items) {
-    const step = STEP[item.status];
-    if (!step) continue;
-    const error =
-      item.status === "failed" && item.error
-        ? `: ${untrusted(`stack ${s.name}`, item.error)}`
-        : "";
-    out.push({
-      key: `stack:${item.status}:${item.id}`,
-      subject: item.id,
-      line: `stack ${s.name}: ${item.ticket ?? item.title} ${step}${error}`,
-      sticky: false,
-    });
-  }
-  if (s.status !== "running")
-    out.push({
-      key: `stack-status:${s.status}:${s.id}`,
-      subject: s.id,
-      line: `stack ${s.name}: ${s.status}`,
-      sticky: false,
-    });
-  return out;
-}
-
 // A strong overlap between a session here and other work, anywhere. Held
 // until it ends, so it goes through the events' two-diff damping and
 // REFIRE_MS, and an overlap that only flickers is dropped.
@@ -223,34 +176,14 @@ export const QUIET_AFTER_MESSAGE_MS = 2 * 60 * 1000;
 
 export function conditionsFor(
   facts: SessionFacts[],
-  stacks: StackFacts[],
   now = Date.now(),
   quiet: ReadonlySet<string> = new Set(),
   overlaps: SessionOverlap[] = []
 ): Condition[] {
   return [
     ...facts.flatMap((f) => sessionConditions(f, now, quiet.has(f.id))),
-    ...stacks.flatMap(stackConditions),
     ...overlapConditions(facts, overlaps),
   ];
-}
-
-// The workspace's stacks still in play, or landed in the last day.
-export function stackFacts(workspaceId: string): StackFacts[] {
-  const stacks = db
-    .prepare(
-      `SELECT s.id, s.name, s.status FROM stacks s JOIN projects p ON p.id = s.project_id
-       WHERE p.workspace_id = ?
-         AND (s.status != 'landed' OR s.landed_at > datetime('now', '-1 day'))`
-    )
-    .all(workspaceId) as Omit<StackFacts, "items">[];
-  const items = db.prepare(
-    `SELECT id, ticket, title, status, error FROM stack_items WHERE stack_id = ? ORDER BY position`
-  );
-  return stacks.map((s) => ({
-    ...s,
-    items: items.all(s.id) as StackFacts["items"],
-  }));
 }
 
 // Sessions the orchestrator sent a bus message to in the quiet window.

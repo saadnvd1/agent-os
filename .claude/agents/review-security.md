@@ -102,7 +102,7 @@ One process serves every session, so an uncaught throw is a denial of service fo
 **cloudflared (Connect)**
 The connector token must reach cloudflared only in `TUNNEL_TOKEN` in the child's env: never argv, a file, a log line or an error message. cloudflared must come from `~/.agent-os/connect/bin`, never `PATH`, and be checked against its pinned SHA-256 before chmod and exec; its log level never `debug` (it logs request headers, device tokens included).
 
-**Remote responses (Connect, LumifyHub, GitHub)**
+**Remote responses (Connect, GitHub)**
 `fetch` following redirects with credentials or a signed request (`redirect: "manual"`), a URL from env or a server answer not validated (https only, no userinfo, expected host shape), server error text shown or logged without stripping control characters and capping length.
 
 **Resource caps**

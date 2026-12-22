@@ -26,8 +26,8 @@ import {
 } from "./signoff.test-helpers";
 
 describe("review", () => {
-  it("records what each reviewer and scope run cost, and says it with the verdict", async () => {
-    const t = setup({ card: true });
+  it("records what the review run cost, and says it with the verdict", async () => {
+    const t = setup();
     const r = reviewer("pass");
     const metered = async (run: ClaudeRun) => {
       run.onUsage?.({
@@ -43,7 +43,7 @@ describe("review", () => {
     };
     const text = await review(t.w, "add-a", { wait: true, claude: metered });
     expect(text).toMatch(
-      /: pass\. \(2 runs · 406k tokens · \$0\.84 · 2m 10s · claude-opus-5-5\)/
+      /: pass\. \(1 run · 203k tokens · \$0\.42 · 1m 5s · claude-opus-5-5\)/
     );
     expect(
       db
@@ -54,14 +54,6 @@ describe("review", () => {
     ).toEqual([
       {
         kind: "review",
-        label: "task add-a",
-        pr_number: 7,
-        sha: t.sha,
-        cache_read_tokens: 180_000,
-        duration_ms: 65_000,
-      },
-      {
-        kind: "scope",
         label: "task add-a",
         pr_number: 7,
         sha: t.sha,
@@ -113,7 +105,7 @@ describe("review", () => {
   });
 
   it("runs a review a restart cut off again, at the same commit, and delivers its verdict", async () => {
-    const t = setup({ card: true });
+    const t = setup();
     // Started by the server before it restarted: running, never finished.
     putCheck({
       workspaceId: t.w,
@@ -122,22 +114,13 @@ describe("review", () => {
       kind: "review",
       status: "running",
     });
-    putCheck({
-      workspaceId: t.w,
-      sessionId: t.task,
-      sha: t.sha,
-      kind: "scope",
-      status: "running",
-    });
     const r = reviewer("pass");
     expect(await resumeReviews(r.claude)).toEqual([t.task]);
     await vi.waitFor(
-      () => expect(getCheck(t.task, t.sha, "scope")?.status).toBe("pass"),
+      () => expect(getCheck(t.task, t.sha, "review")?.status).toBe("pass"),
       POLL
     );
-    expect(getCheck(t.task, t.sha, "review")?.status).toBe("pass");
-    // One review and one scope check, both of the commit that was cut off.
-    expect(r.runs).toHaveLength(2);
+    expect(r.runs).toHaveLength(1);
     expect(r.runs[0].prompt).toContain(t.sha);
     // The verdict's event follows the checkout's removal.
     await vi.waitFor(() =>
@@ -153,7 +136,7 @@ describe("review", () => {
     );
     // Nothing is left cut off, so the next start runs nothing.
     expect(await resumeReviews(r.claude)).toEqual([]);
-    expect(r.runs).toHaveLength(2);
+    expect(r.runs).toHaveLength(1);
   });
 
   it("doesn't run again a cut-off review of a task that has finished", async () => {
@@ -339,63 +322,6 @@ describe("the reviewer can't be steered by the PR", () => {
     expect(text).toMatch(/Part 2 of 2: block/);
     await expect(t.signOff()).rejects.toThrow(/review failed \(first\)/);
     expect(merges).toEqual([]);
-  });
-
-  it("checks a big card task against its card part by part", async () => {
-    const t = setup({ card: true });
-    t.push("a/big.txt", "a".repeat(50_000));
-    t.push("b/big.txt", "b".repeat(50_000));
-    const { runs } = await reviewNow(t.w, "pass", false);
-    // Out of scope on the first part: the second isn't asked.
-    expect(runs.filter((r) => !r.tools.length)).toHaveLength(1);
-    expect(getCheck(t.task, S.pr!.head!, "scope")?.status).toBe("block");
-  });
-
-  it("checks every part of a big card task against its card", async () => {
-    const t = setup({ card: true });
-    t.push("a/big.txt", "a".repeat(50_000));
-    t.push("b/big.txt", "b".repeat(50_000));
-    const scoped: string[] = [];
-    await review(t.w, "add-a", {
-      wait: true,
-      claude: async (run) => {
-        if (run.tools.length)
-          return { verdict: "pass", summary: "ok", findings: [] };
-        scoped.push(run.prompt);
-        // Out of scope only for what part 2 really carries.
-        return run.prompt.includes("b".repeat(100))
-          ? { within: false, reason: "part 2 adds billing" }
-          : { within: true, reason: "on the card" };
-      },
-    });
-    expect(scoped).toHaveLength(2);
-    expect(scoped[0]).toContain("Part 1 of 2");
-    expect(scoped[0]).toContain("a".repeat(100));
-    expect(scoped[0]).not.toContain("b".repeat(100));
-    expect(scoped[1]).toContain("Part 2 of 2");
-    expect(getCheck(t.task, S.pr!.head!, "scope")?.status).toBe("block");
-    await expect(t.signOff()).rejects.toThrow(/scope failed/);
-    expect(merges).toEqual([]);
-  });
-
-  it("passes a big card task's scope only when every part is within the card", async () => {
-    const t = setup({ card: true });
-    t.push("a/big.txt", "a".repeat(50_000));
-    t.push("b/big.txt", "b".repeat(50_000));
-    const { runs } = await reviewNow(t.w);
-    expect(runs.filter((r) => !r.tools.length)).toHaveLength(2);
-    expect(getCheck(t.task, S.pr!.head!, "scope")?.status).toBe("pass");
-  });
-
-  it("runs a card task's scope check again when a restart lost it", async () => {
-    const t = setup({ card: true });
-    await reviewNow(t.w);
-    db.prepare(
-      `DELETE FROM orchestrator_checks WHERE session_id = ? AND kind = 'scope'`
-    ).run(t.task);
-    const { runs } = await reviewNow(t.w);
-    expect(runs.filter((r) => !r.tools.length)).toHaveLength(1);
-    expect(getCheck(t.task, S.pr!.head!, "scope")?.status).toBe("pass");
   });
 
   it("keeps a long review in parts from reading as interrupted", async () => {
@@ -588,15 +514,5 @@ describe("scope changes reach the reviewer", () => {
       /No scope change is recorded for this task, so it changes nothing/
     );
     expect(runs[0].prompt).not.toMatch(/amendments were recorded/);
-  });
-
-  it("checks a card task's scope against the card plus its amendments", async () => {
-    const t = setup({ card: true });
-    amendBrief(t.w, t.task, "Also add billing");
-    const { runs } = await reviewNow(t.w);
-    expect(runs[1].tools).toEqual([]);
-    expect(runs[1].prompt).toMatch(
-      /Scope changes recorded since the task started[\s\S]*1\. Also add billing/
-    );
   });
 });

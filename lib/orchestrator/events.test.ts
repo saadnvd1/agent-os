@@ -78,7 +78,6 @@ describe("recordConditions", () => {
         withTask(b, { state: "blocked", blocked: "need the key" }),
         facts(n, { status: "waiting", needsInput: true }),
       ],
-      [],
       NOW
     );
     const look = (at: number, events = { recordConditions, pendingEvents }) => {

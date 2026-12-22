@@ -35,7 +35,6 @@ const ctx: RowContextValue = {
   rollups: new Map(),
   orchestratorNames: new Map(),
   orderedIds: () => [],
-  cardUrl: () => null,
   onSelect: vi.fn(),
   onRename: vi.fn(),
   onFork: vi.fn(),

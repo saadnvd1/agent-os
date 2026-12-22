@@ -52,7 +52,7 @@ describe("applyStreamMessage", () => {
     const delta = {
       type: "changed" as const,
       seq: 7,
-      topics: ["stacks"],
+      topics: ["sessions"],
     };
     expect(applyStreamMessage({ epoch: "e", seq: 5 }, {}, delta)).toBe(
       "resync"

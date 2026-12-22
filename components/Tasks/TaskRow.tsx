@@ -6,7 +6,6 @@ import {
   ExternalLink,
   GitMerge,
   RotateCcw,
-  KanbanSquare,
   SquareTerminal,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -63,17 +62,6 @@ export function TaskRow({ task }: { task: TaskView }) {
               {task.plan.planned ? "Planned" : "No plan"}
               {task.plan.reason && `: ${task.plan.reason}`}
             </p>
-          )}
-          {task.cardUrl && (
-            <a
-              href={task.cardUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="text-muted-foreground hover:text-foreground inline-flex min-h-6 items-center gap-1 text-[11px]"
-            >
-              <KanbanSquare className="h-3 w-3" />
-              Card
-            </a>
           )}
         </div>
         <span

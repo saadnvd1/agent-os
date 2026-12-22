@@ -14,7 +14,6 @@ const facts = (plan: SessionFacts["plan"]): SessionFacts => ({
   branch: "feature/x",
   plan,
   task: { state: "working", pr: null, blocked: null },
-  stack: null,
 });
 
 describe("describeSessions", () => {

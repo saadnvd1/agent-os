@@ -219,7 +219,7 @@ const MERGE_MUTATION =
 const PULL = /(^|\/)pulls\/[^/?\s]+/;
 const PULL_MERGE = /(^|\/)pulls\/[^/?\s]+\/merge\/?(\?|$)/;
 
-const MERGE_MSG = `Refused: a PR merges only through the gates: ${T.sign_off} (or ${T.arm}) for a task's or an external PR, ${T.land} for a stack. Nothing merges, closes or retargets a PR from the shell.`;
+const MERGE_MSG = `Refused: a PR merges only through the gates: ${T.sign_off} (or ${T.arm}) for a task's or an external PR. Nothing merges, closes or retargets a PR from the shell.`;
 
 // aos move, done, archive, resurrect, stop and drop reach a session by name, past the tools'
 // Pause check and logging; the tools do the same work.
@@ -272,7 +272,7 @@ function ghRefusal(args: string[]): string | null {
     sub === "edit" &&
     optionValues(args, ["-B"], ["--base"]).length
   )
-    return `Refused: retargeting a PR changes what its gates judged; a stack sets its own bases (${T.stack}), and anything else is the owner's call (${T.ask_owner}).`;
+    return `Refused: retargeting a PR changes what its gates judged; that is the owner's call (${T.ask_owner}).`;
   if (group !== "api") return null;
   const endpoint = positionals(args, values)[1] ?? "";
   const method = optionValues(args, ["-X"], ["--method"]).pop();

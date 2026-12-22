@@ -2,8 +2,7 @@
 
 Group projects into workspaces (e.g. Work, Personal) from the workspace
 switcher at the top of the sidebar, which also picks the workspace the list
-shows and holds the current one's orchestrator, clean-up, Archived and
-LumifyHub link. Move a project in from the project filter's menu. Deleting a
+shows and holds the current one's orchestrator, clean-up and Archived. Move a project in from the project filter's menu. Deleting a
 workspace keeps its projects.
 
 ## Done
@@ -111,7 +110,7 @@ view has a **Log** tab. The orchestrator reads them with its `logs` tool: the
 latest headers of a workspace or project, or one log in full. It only reads.
 
 The log is made once per task, in the background, from wherever the merge
-happens: a sign-off, Done, a stack landing, or a merge seen on GitHub. A
+happens: a sign-off, Done, or a merge seen on GitHub. A
 failure is logged and never reaches the merge. For tasks that merged before
 this existed:
 

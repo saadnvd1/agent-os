@@ -80,7 +80,7 @@ export type ChatOriginKind =
   | "peer"
   // A saved schedule, on its timer.
   | "schedule"
-  // AgentOS itself: the load monitor, stacks.
+  // AgentOS itself: the load monitor.
   | "system"
   // The reader's own decision, made outside the composer (a plan carried out).
   | "decision"

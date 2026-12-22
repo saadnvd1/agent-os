@@ -12,7 +12,6 @@ import {
   FolderInput,
   GitBranch,
   GitPullRequest,
-  KanbanSquare,
   Link,
   Share2,
   Users,
@@ -101,7 +100,6 @@ export function SessionRowMenu({
   const remote = remoteBlocks(session, (id) => linked[id]);
   const targets = useMoveTargets(movableSession(session));
   const summarizing = ctx.summarizingSessionId === session.id;
-  const cardUrl = ctx.cardUrl(session.id);
   const others = ctx.projects.filter(
     (p) => p.id !== session.project_id && !p.is_uncategorized
   );
@@ -123,7 +121,6 @@ export function SessionRowMenu({
     row,
     remote: !!remote,
     canOpenInTab: !!ctx.onOpenInTab,
-    hasCard: !!cardUrl,
     recipeRun: !!recipeRun,
     hasWorkspace: !!workspaceId,
     machineTargets: targets.length,
@@ -186,8 +183,6 @@ export function SessionRowMenu({
           GitPullRequest,
           open(session.pr_url!)
         );
-      case "card":
-        return item("LumifyHub card", KanbanSquare, open(cardUrl!));
       case "open-recipe":
         return item("Open recipe", Repeat, () =>
           recipesUiActions.openRecipe(recipeRun!.id)

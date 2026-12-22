@@ -1,10 +1,10 @@
 /**
  * What an orchestrator's acting tools may touch: only its own workspace's
- * projects, sessions, tasks and stacks. Every lookup here refuses a target
+ * projects, sessions and tasks. Every lookup here refuses a target
  * anywhere else, by saying it isn't in this workspace.
  */
 
-import { db, stackQueries, type Project, type Session } from "../db";
+import { db, type Project, type Session } from "../db";
 import { getWorkspace } from "../workspaces";
 import { workspaceProjects } from "./brief";
 import { findWorkspaceSession } from "./read";
@@ -15,23 +15,13 @@ function workspaceName(workspaceId: string): string {
   return getWorkspace(workspaceId)?.name ?? "this workspace";
 }
 
-// A project of this workspace by name or id; with boards, by board name too.
-export function workspaceProject(
-  workspaceId: string,
-  ref: string,
-  opts: { boards?: boolean } = {}
-): Project {
+// A project of this workspace by name or id.
+export function workspaceProject(workspaceId: string, ref: string): Project {
   const r = lower(ref);
   if (!r) throw new Error("Say which project");
   const projects = workspaceProjects(workspaceId);
   const byName = projects.filter((p) => p.id === ref || lower(p.name) === r);
-  const matches = byName.length
-    ? byName
-    : opts.boards
-      ? projects.filter(
-          (p) => lower(p.lh_board_name) === r || p.lh_board_id === ref
-        )
-      : [];
+  const matches = byName;
   if (matches.length === 1) return matches[0];
   if (matches.length > 1)
     throw new Error(`"${ref}" matches ${matches.length} projects; use the id`);
@@ -72,24 +62,4 @@ export function workspaceTask(
   if (!session.task_status)
     throw new Error(`${session.name} is a session, not a task`);
   return session;
-}
-
-// A stack on one of this workspace's projects, by id, id prefix or name.
-export function workspaceStack(workspaceId: string, ref: string) {
-  const r = lower(ref);
-  const ids = new Set(workspaceProjects(workspaceId).map((p) => p.id));
-  const stacks = stackQueries
-    .all(db)
-    .filter((s) => ids.has(s.project_id))
-    .filter(
-      (s) =>
-        s.id === ref ||
-        (r.length >= 6 && s.id.startsWith(r)) ||
-        lower(s.name) === r
-    );
-  // A name can repeat across runs: the newest is meant.
-  if (stacks.length) return stacks[0];
-  throw new Error(
-    `No stack "${ref}" in ${workspaceName(workspaceId)}. Call sessions to see stack positions.`
-  );
 }

@@ -27,13 +27,10 @@ const HOUR = 60 * 60 * 1000;
 // Terminal and decision events are never capped: a merge, a gate refusal or
 // failure, an escalation to Saad, a drop or close, a review verdict, an
 // ask's answer. A finished task raises nothing after them, so a dropped one
-// is gone for good. The cap is for repeating noise (CI green, stack steps).
+// is gone for good. The cap is for repeating noise (CI green).
 const UNCAPPED = [
   "merged:",
   "blocked:",
-  "stack:merged:",
-  "stack:failed:",
-  "stack-status:",
   "once:armed:", // merged, refused, failed, disarmed, closed
   "once:review:",
   "once:ask:",

@@ -1,7 +1,7 @@
 /**
  * Watches each workspace that has an orchestrator and wakes it with events:
  * every few seconds it delivers what's ready, and less often it diffs what
- * the server already computes (sessions, tasks, stacks) for new events:
+ * the server already computes (sessions, tasks) for new events:
  * every 15s while anything in the workspace is working, every 60s when not.
  */
 
@@ -9,7 +9,7 @@ import { autoArmFast, followFastMerges } from "./fast-lane";
 import { chatState, chatStateNow, sendChat } from "../chat/runner";
 import type { ChatState } from "../chat/events";
 import { getWorkspace } from "../workspaces";
-import { conditionsFor, recentlyMessaged, stackFacts } from "./conditions";
+import { conditionsFor, recentlyMessaged } from "./conditions";
 import { deliverEvents } from "./deliver";
 import { recordConditions } from "./events";
 import { sessionFacts, type SessionFacts } from "./facts";
@@ -65,16 +65,11 @@ export async function diffWorkspace(
 ): Promise<number> {
   const facts = await sessionFacts(workspaceId);
   await settleAsks(workspaceId);
-  const stacks = stackFacts(workspaceId);
-  const subjects = [
-    ...facts.map((f) => f.id),
-    ...stacks.flatMap((s) => [s.id, ...s.items.map((i) => i.id)]),
-  ];
+  const subjects = facts.map((f) => f.id);
   recordConditions(
     workspaceId,
     conditionsFor(
       facts,
-      stacks,
       now,
       recentlyMessaged(orchestratorId, now),
       localOverlaps()
@@ -89,9 +84,7 @@ export async function diffWorkspace(
     console.error("Health CI record:", error);
   }
   const working =
-    facts.some((f) => f.status === "running") ||
-    stacks.some((s) => s.status === "running" || s.status === "landing") ||
-    anyArmed(workspaceId);
+    facts.some((f) => f.status === "running") || anyArmed(workspaceId);
   return nextDiffAt(now, facts, working);
 }
 

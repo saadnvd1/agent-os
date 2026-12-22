@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from "vitest";
-import type { LhCard } from "@/lib/lumifyhub/types";
 import { seedWorkspace } from "./testing";
 
 // The task's terminal is live and waiting with a BLOCKED: line; its PR is up.
@@ -39,7 +38,6 @@ vi.mock("@/lib/tasks/pr-poll", () => ({
 }));
 
 const { runTool } = await import("./serve");
-const { readCards } = await import("./cards");
 
 describe("the sessions tool", () => {
   it("lists every session with status, activity, task, PR and CI", async () => {
@@ -57,21 +55,6 @@ describe("the sessions tool", () => {
     );
     // Compact text, not JSON.
     expect(text).not.toMatch(/[{}]/);
-  });
-
-  it("names the stack position of a stacked task", async () => {
-    const { db } = await import("@/lib/db");
-    const { workspace, api, task } = seedWorkspace();
-    db.prepare(
-      `INSERT INTO stacks (id, project_id, lh_board_id, name) VALUES ('st1', ?, 'b', 'Auth')`
-    ).run(api.id);
-    db.prepare(
-      `INSERT INTO stack_items (id, stack_id, position, lh_card_id, ticket, title, status, session_id)
-       VALUES ('i1', 'st1', 0, 'c1', 'ROA-1', 'one', 'merged', NULL),
-              ('i2', 'st1', 1, 'c2', 'ROA-2', 'two', 'pr', ?)`
-    ).run(task);
-    const text = await runTool(workspace.id, "sessions");
-    expect(text).toContain('stack "Auth" 2/2 ROA-2 pr');
   });
 
   it("never lists an orchestrator, so it never hears about itself", async () => {
@@ -194,62 +177,6 @@ describe("the resurrect tool", () => {
     await expect(
       runTool(workspace.id, "resurrect", { session: "add-auth" })
     ).rejects.toThrow();
-  });
-});
-
-describe("the cards tool", () => {
-  const card = (over: Partial<LhCard>): LhCard => ({
-    id: "c",
-    ticket: null,
-    board_id: "board-1",
-    list_id: "l",
-    list_name: "To Do",
-    title: "t",
-    description: null,
-    position: 0,
-    ...over,
-  });
-  const client = {
-    listCards: async () => [
-      card({ id: "a", ticket: "ROA-1", title: "Login page", position: 1 }),
-      card({
-        id: "b",
-        ticket: "ROA-2",
-        title: "Sessions API",
-        list_name: "In Progress",
-        position: 0,
-        blocked_by: [{ id: "a", ticket: "ROA-1" }],
-      }),
-    ],
-  };
-
-  it("lists the linked boards' cards by list", async () => {
-    const { workspace, app } = seedWorkspace();
-    const text = await readCards(workspace.id, undefined, client);
-    expect(text).toBe(
-      `<untrusted source="LumifyHub Roadmap (project ${app.name})">` +
-        [
-          `Roadmap (project ${app.name}) (2 cards):`,
-          "In Progress:",
-          "  - ROA-2 Sessions API (blocked by ROA-1)",
-          "To Do:",
-          "  - ROA-1 Login page",
-        ].join("\n") +
-        "</untrusted>"
-    );
-  });
-
-  it("picks one board by name and explains what's missing", async () => {
-    const { workspace } = seedWorkspace();
-    expect(await readCards(workspace.id, "roadmap", client)).toContain(
-      "ROA-1 Login page"
-    );
-    expect(await readCards(workspace.id, "other", client)).toBe(
-      'No board "other". Linked boards: Roadmap.'
-    );
-    expect(await readCards(workspace.id, undefined, null)).toBe(
-      "LumifyHub is not connected."
-    );
   });
 });
 

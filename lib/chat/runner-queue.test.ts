@@ -145,7 +145,7 @@ describe("queue edits from the server", () => {
     db.prepare(`UPDATE sessions SET setup_status = 'running' WHERE id = ?`).run(
       id
     );
-    const origin = { kind: "system", label: "AgentOS stacks" } as const;
+    const origin = { kind: "system", label: "AgentOS load monitor" } as const;
     await sendChat(id, { text: "restacked", origin });
     expect(claimNext(id)).toMatchObject({ text: "restacked", origin });
   });

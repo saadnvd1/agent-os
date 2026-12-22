@@ -17,13 +17,12 @@ Each workspace has one standing orchestrator, pinned at the top of its
 section: a chat that runs the work across the workspace's projects. It's made
 the first time you open it, works from a scratch folder in
 `~/.agent-os/orchestrators/<workspace>`, and is never swept with idle sessions.
-Its brief lists the workspace's projects (path, board, default branch), what
+Its brief lists the workspace's projects (path, default branch), what
 it may do on its own, and the lines that always come back to you as asks.
 
-- **Tools:** `sessions` (every session's status, activity, task, PR, CI and
-  stack position), `read` (the end of a terminal or chat) and `cards` (the
-  linked boards' cards), plus acting tools: `send`, `start_task`,
-  `start_session`, `stack`, `stack_status`, `land`, `drop`, `resurrect` (bring back a dropped, done or archived session with its conversation), `stop`, `done`, `move`,
+- **Tools:** `sessions` (every session's status, activity, task, PR and CI) and
+  `read` (the end of a terminal or chat), plus acting tools: `send`, `start_task`,
+  `start_session`, `drop`, `resurrect` (bring back a dropped, done or archived session with its conversation), `stop`, `done`, `move`,
   `sweep_dry_run` and `sweep_arm` (the full disk clean-up: a dry run of this or a linked machine, then on or off for it when Saad has said to; turning it on is refused without a dry run from the last hour, and each change goes in the decision log with that run's totals),
   `add_project` (a git repository on the machine becomes a project of the
   workspace, or the project already at that path moves in from no workspace;
@@ -112,8 +111,7 @@ it may do on its own, and the lines that always come back to you as asks.
   is unknown, and says so ("No agent has run since 7:58 PM, so usage isn't
   sampled"). A start is then refused only if nothing was ever sampled or the
   last value seen was 90% or more with its window not yet reset; otherwise it
-  goes ahead, and the agent it starts samples the window again. Each card of a stack it starts is braked as its own
-  start. A brake writes one note and pauses only new starts.
+  goes ahead, and the agent it starts samples the window again. A brake writes one note and pauses only new starts.
 - **Review and sign-off:** `review` runs a fresh `claude -p` on a
   symlink-free detached checkout of the PR's exact head commit. It loads no
   settings or MCP servers from anywhere (so nothing the PR ships runs), gets
@@ -130,9 +128,7 @@ it may do on its own, and the lines that always come back to you as asks.
   `sign_off` merges only that commit (with the project's merge method) when CI is green and settled on
   it (2 minutes with no new check), its review passed, nothing is
   `BLOCKED:` or waiting, the diff stays in scope (no secrets, not only
-  lockfiles, nothing outside the repo, within the card) and its stack parent
-  has merged, and the PR body carries no AI attribution. `land` judges each item again at its own head right before
-  merging it. A failure counts once per task, gate and head commit, however
+  lockfiles, nothing outside the repo, no `.agentos/` files), and the PR body carries no AI attribution. A failure counts once per task, gate and head commit, however
   many times and from wherever that commit is judged (the armed watcher, CI
   finishing, `sign_off`, `done`, `land`); a review that blocks counts when
   its verdict arrives, whether or not `sign_off` ever reads it. A failure is
@@ -230,8 +226,7 @@ it may do on its own, and the lines that always come back to you as asks.
   "Starts fresh after this turn" line. The next conversation launches with
   the brief, permissions and workspace state the server has then.
 - **Events:** the server sends it one short line per event (a PR opened, CI
-  failed, or green once it has settled so `sign_off`'s ci gate passes, a `BLOCKED:` line, a merge, a session needing input, a
-  stack step, a task idle 30 minutes with no PR, a review's verdict). Events
+  failed, or green once it has settled so `sign_off`'s ci gate passes, a `BLOCKED:` line, a merge, a session needing input, a task idle 30 minutes with no PR, a review's verdict). Events
   wait while its turn runs, duplicates fold, and at most one batched message
   goes out per 30 seconds. What it has been told is kept in
   `orchestrator_events`, so a restart resends nothing. Set
@@ -255,8 +250,7 @@ approved`). An approval covers that one item only: a held task's approval
   lets `sign_off` merge it once, at that commit. It never rewrites an ask the
   gates raised. An approved merge (either kind, and an armed task's) needs no
   review or other gate of that commit: only an AI-attributed PR body, failing
-  CI (running CI waits), a head that moved off the commit, and on the
-  orchestrator's own ask a stack parent not merged yet, still stop it.
+  CI (running CI waits) and a head that moved off the commit still stop it.
   An ask closes itself when its task is merged or dropped, or the brakes
   lift. At most 10 are open per workspace, titles that say the same thing
   fold into one, a declined subject isn't asked again for 6 hours, and a
@@ -316,7 +310,7 @@ reset` yourself in a terminal on the machine: it refuses inside an
 - **Header line and Pause:** its row reads like "Orchestrator · 3 running ·
   1 in review · 1 ask" from live data, and tapping it opens the chat, where
   the same line carries Pause/Resume. While paused it acts on nothing:
-  events queue, acting tools refuse, and its stack starts and lands hold.
+  events queue, acting tools refuse.
   It can still read, note and ask. Resume delivers what queued, folded.
 - **Away mode:** turn it on when you step away, from the coffee cup in the
   sidebar header or ⌘K ("Away for 4 hours"), for 1 hour, 4 hours, until

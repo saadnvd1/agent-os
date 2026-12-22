@@ -108,7 +108,6 @@ const stalled = (id: string): SessionFacts => ({
   lastActive: NOW - STALL_MS - 60_000,
   branch: "feature/x",
   task: { state: "review", pr: null, blocked: null },
-  stack: null,
 });
 
 // One chat item in a session; no origin means the owner typed it.

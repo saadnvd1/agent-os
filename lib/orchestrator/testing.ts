@@ -42,9 +42,6 @@ export function seedWorkspace(name = `ws-${randomUUID().slice(0, 6)}`) {
   });
   setProjectWorkspace(app.id, workspace.id);
   setProjectWorkspace(api.id, workspace.id);
-  db.prepare(
-    `UPDATE projects SET lh_board_id = 'board-1', lh_board_name = 'Roadmap' WHERE id = ?`
-  ).run(app.id);
 
   const chat = seedSession({
     projectId: app.id,

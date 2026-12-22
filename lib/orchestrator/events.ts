@@ -143,15 +143,13 @@ export function recordConditions(
         );
     }
 
-    // Anything about sessions and stack items that are gone, and passing
+    // Anything about sessions that are gone, and passing
     // events that cleared a day ago.
     db.prepare(
       `DELETE FROM orchestrator_events WHERE workspace_id = ? AND (
          (subject IS NOT NULL
            AND NOT (key LIKE '${ONCE}%' AND delivered_at IS NULL)
-           AND subject NOT IN (SELECT id FROM sessions)
-           AND subject NOT IN (SELECT id FROM stack_items)
-           AND subject NOT IN (SELECT id FROM stacks))
+           AND subject NOT IN (SELECT id FROM sessions))
          OR (cleared_at IS NOT NULL AND cleared_at < ?)
          OR (key LIKE '${ONCE}%' AND delivered_at < ?))`
     ).run(

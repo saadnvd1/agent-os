@@ -1,6 +1,6 @@
 ---
 name: review-spec-compliance
-description: Check a branch against what it was asked to do (the AgentOS task prompt, the PR body, the LumifyHub card, the plan it points at) - requirements missed and changes nobody asked for. Dispatched by the do-code-review skill when a goal is known.
+description: Check a branch against what it was asked to do (the AgentOS task prompt, the PR body, the plan it points at) - requirements missed and changes nobody asked for. Dispatched by the do-code-review skill when a goal is known.
 model: inherit
 tools: Read, Grep, Glob, Bash
 ---
@@ -13,7 +13,7 @@ Don't trust summaries: not the PR's description, commit messages, or an implemen
 
 ## Process
 
-1. Goal: use the goal brief in your prompt. If there isn't one, build it from the task prompt, `gh pr view <NUMBER> --json title,body`, the LumifyHub card the branch or title names (through `lh`), and the plan in `docs/plans/` it points at. With no goal at all, say "No goal to check against" and stop.
+1. Goal: use the goal brief in your prompt. If there isn't one, build it from the task prompt, `gh pr view <NUMBER> --json title,body`, and the plan in `docs/plans/` it points at. With no goal at all, say "No goal to check against" and stop.
 2. Write the requirement list: each numbered item, "done when" line, and explicit constraint in the goal ("never touch X", "add the same rule to Y", "a test that ..."). One line each.
 3. Changed files: use the list in your prompt. If none was given: with a PR number, `gh pr diff <NUMBER> --name-only`; otherwise `git diff main...HEAD --name-status -M` plus `git status --short --untracked-files=all`. Read new files whole and `git diff main -- <file>` for changed ones.
 4. For each requirement, find the code and the tests that deliver it. Mark it met, partly met or missing, with file:line evidence. A requirement to enforce something is met only by code that refuses; a sentence in a prompt or a doc is not enforcement.

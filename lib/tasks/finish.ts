@@ -4,13 +4,6 @@ import { dropThere, mergeThere } from "./contract/actions";
 import { isMirror } from "./contract/start";
 import { deleteWorktree } from "../worktrees";
 import { settleWorktree, type MergedAs } from "../done/worktree";
-import {
-  syncTaskCardInBackground,
-  inBackground,
-} from "../lumifyhub/task-cards";
-import { republishAfterMerge } from "../lumifyhub/publish";
-import { restackAfterMerge } from "../stacks/restack";
-import { itemName, liveChildren, signOffRefusal } from "../stacks/guard";
 import { holderRefusal } from "./held";
 import { resolveMergedTaskAsks } from "../orchestrator/ask-settle";
 import { endSessionAgent } from "../sessions/end";
@@ -88,9 +81,8 @@ async function cleanup(
   forgetPR(session.id);
 }
 
-// What happens after a merge: restack anything stacked on it, then remove the
-// session, worktree and branch. Kept per task so Land and done can wait for
-// it; on globalThis because the watcher's merges run in server.ts and done in
+// What happens after a merge: remove the session, worktree and branch. Kept
+// per task so done can wait for it; on globalThis because the watcher's merges run in server.ts and done in
 // a route bundle, which load this module separately. lib/busy.ts counts both.
 const g = globalThis as unknown as {
   __agentosAfterMerge?: Map<string, Promise<void>>;
@@ -108,27 +100,15 @@ async function finishMerge(
   prHead: string | null,
   policy: MergePolicy
 ): Promise<void> {
-  // Before cleanup deletes this branch on origin: children are retargeted
-  // first. One that could not be moved keeps the branch alive.
-  const { stuck } = await restackAfterMerge(session.id).catch(
-    (error: unknown) => {
-      console.error(`[stacks] restack after ${session.id}:`, error);
-      return { stuck: true };
-    }
-  );
   await cleanup(session, repo, {
-    keepRemoteBranch: stuck || !policy.delete_remote_branch,
+    keepRemoteBranch: !policy.delete_remote_branch,
     merged: { prHead },
     prHead,
   });
-  // After cleanup's fetch, so the base branch holds the merged files.
-  inBackground(`re-publish docs after task ${session.id}`, () =>
-    republishAfterMerge(session)
-  );
 }
 
-// Merge the PR with the project's merge method; the restack and cleanup
-// run after it in the background (`wait` to wait for them). The checks are
+// Merge the PR with the project's merge method; the cleanup
+// runs after it in the background (`wait` to wait for them). The checks are
 // re-read here: the button is not the guard. With `head`, GitHub merges
 // only that commit. Returns the method it merged with (null when a linked
 // machine merged it and didn't say).
@@ -154,8 +134,6 @@ export async function signOffTask(
     return mergeThere(session, opts.head, session.base_branch);
   const repo = projectPathFor(session);
   if (!repo) throw new Error("Task has no project");
-  const refusal = signOffRefusal(id);
-  if (refusal) throw new Error(refusal);
   // prFor follows a retarget onto the record, so compare with what the
   // checks above were judged against.
   // A forwarded merge was judged on the other machine against the base it
@@ -193,13 +171,9 @@ export async function signOffTask(
       setPr(db, id, { pr_status: "merged" });
     })();
     endPauseOnFinish(id);
-    db.prepare(
-      `UPDATE stack_items SET status = 'merged', error = NULL WHERE session_id = ?`
-    ).run(id);
   } finally {
     signingOff.delete(id);
   }
-  syncTaskCardInBackground(session, "merged", pr);
   pushMerged(id);
   // Reads the plan file now: cleanup below removes the worktree.
   void captureMergedTask(id, { head: opts.head ?? pr!.head ?? null });
@@ -231,7 +205,6 @@ export function mergeSettled(id: string): Promise<void> {
 }
 
 // Reject the work: close the PR if there is one and remove everything.
-// Refused while cards are stacked on it: their base is this branch.
 export async function dropTask(id: string): Promise<void> {
   const session = getTaskSession(id);
   if (session.task_status !== "running")
@@ -242,13 +215,6 @@ export async function dropTask(id: string): Promise<void> {
   }
   const repo = projectPathFor(session);
   if (!repo) throw new Error("Task has no project");
-  const children = liveChildren(id);
-  if (children.length) {
-    const names = children.map(itemName).join(", ");
-    throw new Error(
-      `${names} ${children.length === 1 ? "is" : "are"} stacked on this task and built on its branch. Drop ${children.length === 1 ? "it" : "them"} first, or sign this one off.`
-    );
-  }
   // Saved while the PR is closed below, and settled before the worktree goes:
   // a restore finds its uncommitted files and plan here. Never throws.
   const snapshot = snapshotWorktree(
@@ -261,10 +227,6 @@ export async function dropTask(id: string): Promise<void> {
   }
   setTask(db, id, { task_status: "dropped" });
   endPauseOnFinish(id);
-  db.prepare(
-    `UPDATE stack_items SET status = 'dropped' WHERE session_id = ?`
-  ).run(id);
-  syncTaskCardInBackground(session, "dropped", pr);
   await snapshot;
   await cleanup(session, repo, { prHead: pr?.head, noPr: !pr });
 }

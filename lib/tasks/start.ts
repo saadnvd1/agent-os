@@ -19,7 +19,7 @@ import * as fs from "fs";
 import { isPaused } from "../orchestrator/pause";
 import { brakesEnabled } from "../orchestrator/brakes";
 import { readUsage, windowRefusal } from "../orchestrator/usage";
-import { inBackground } from "../lumifyhub/task-cards";
+import { inBackground } from "../async-operations";
 import { deleteQueued, enqueue, listQueue } from "../chat/queued";
 import { sendQueuedNow } from "../chat/runner";
 import { hasItem } from "../chat/store";
@@ -47,8 +47,7 @@ const execFileAsync = promisify(execFile);
 
 const asError = (e: unknown) => (e instanceof Error ? e : new Error(String(e)));
 
-// The starts the orchestrator set going (a task it started, or a card of a
-// stack it started) are held at launch by Pause and the usage window, which
+// The starts the orchestrator set going (a task it started) are held at launch by Pause and the usage window, which
 // can change during a long setup or a restart. A task a person started
 // isn't the orchestrator's to hold.
 export function launchHold(sessionId: string): string | null {
@@ -56,12 +55,9 @@ export function launchHold(sessionId: string): string | null {
     .prepare(
       `SELECT workspace_id FROM orchestrator_starts
        WHERE target = ?
-          OR target IN (SELECT id FROM stack_items WHERE session_id = ?)
-          OR target IN (SELECT stack_id FROM stack_items WHERE session_id = ?)
        LIMIT 1`
     )
-    .get(sessionId, sessionId, sessionId) as
-    { workspace_id: string } | undefined;
+    .get(sessionId) as { workspace_id: string } | undefined;
   if (!row) return null;
   if (isPaused(row.workspace_id))
     return `the orchestrator is paused by ${owner()}`;
@@ -172,11 +168,6 @@ export async function finishTaskStart(
     // Not left to a later drain, which would start the agent unasked.
     deleteQueued(sessionId, firstMessageId(sessionId));
     const message = `The agent did not launch: ${asError(error).message}`;
-    // A stack shows why its card stopped.
-    db.prepare(`UPDATE stack_items SET error = ? WHERE session_id = ?`).run(
-      message.slice(0, 300),
-      sessionId
-    );
     return done({ status: "failed", ms: setup.ms, error: message });
   }
   if (heldMessages.length) markQueuedHeldDelivered(sessionId);

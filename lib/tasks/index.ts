@@ -33,13 +33,8 @@ import { agentLabel } from "../agent-options";
 import { supportsChat } from "../chat/capabilities";
 import { AGENT_DEFAULT_MODEL } from "../providers/registry";
 import { statusDetector } from "../status-detector";
-import { buildTaskBrief, briefFacts, type StackedOn } from "./brief";
-import {
-  attachTaskCard,
-  inBackground,
-  syncTaskCardInBackground,
-  taskCardUrl,
-} from "../lumifyhub/task-cards";
+import { buildTaskBrief, briefFacts } from "./brief";
+import { inBackground } from "../async-operations";
 import {
   blockedReason,
   deriveTaskState,
@@ -96,8 +91,6 @@ export interface TaskView {
   pr: TaskPR | null;
   // What its last BLOCKED: line asked for, while it's blocked.
   blocked: string | null;
-  // The task's card on the project's LumifyHub board, when it has one.
-  cardUrl: string | null;
   // Its worktree setup, which the agent waits for; null for older tasks.
   setup: TaskSetup | null;
   createdAt: string;
@@ -151,10 +144,6 @@ export async function createTask(opts: {
   startedVia: StartVia;
   // The waiting plan piece it builds: claimed for this task.
   pieceId?: number;
-  // Started from this LumifyHub card, which the task then moves.
-  cardId?: string;
-  // Stacked: cut from another task's pushed branch, at this exact commit.
-  base?: { branch: string; tip: string; stack: StackedOn };
   // Cut from this branch instead of the default one.
   baseBranch?: string;
   // The agent CLI that does the work (Claude Code unless a person picks
@@ -257,10 +246,6 @@ async function startTask(
       throw new Error(`${agentLabel(agent)} tasks run on this machine for now`);
   }
   if (isRemoteHost(hostId)) {
-    if (opts.base || opts.cardId)
-      throw new Error(
-        "Stacked and card tasks run on this machine only for now"
-      );
     if (opts.planOnly && opts.plan === false)
       throw new Error(
         "planOnly implies plan; it can't be combined with plan false"
@@ -328,10 +313,7 @@ async function startTask(
   const projectPath = expandHome(project.working_directory);
   const naming = await nameFor(prompt, projectPath, opts.name);
   const feature = `${slugify(naming.name.split(/\s+/).slice(0, 6).join(" "))}-${id.slice(0, 4)}`;
-  const baseBranch =
-    opts.base?.branch ??
-    opts.baseBranch ??
-    (await getDefaultBranch(projectPath));
+  const baseBranch = opts.baseBranch ?? (await getDefaultBranch(projectPath));
   // A queued start retried after a restart cut it off mid-setup: what it
   // made has no task (createTask returned early if it had one).
   if (opts.reclaim && !ownedByATask(project.id, projectPath, feature))
@@ -340,7 +322,6 @@ async function startTask(
     projectPath,
     featureName: feature,
     baseBranch,
-    startPoint: opts.base?.tip,
   });
 
   const provider = getProvider(agent);
@@ -394,7 +375,6 @@ async function startTask(
       task_brief: buildTaskBrief({
         branch: wt.branchName,
         baseBranch,
-        stack: opts.base?.stack,
         ...briefFacts(wt.worktreePath),
       }),
       task_status: "running",
@@ -440,11 +420,7 @@ async function startTask(
   // doesn't fail on a module still installing; nothing waits on that here.
   inBackground(`start of task ${id}`, () => finishTaskStart(id));
 
-  const session = queries.getSession(db).get(id) as Session;
-  inBackground(`card for task ${id}`, () =>
-    attachTaskCard(session, project, opts.cardId)
-  );
-  return session;
+  return queries.getSession(db).get(id) as Session;
 }
 
 // The agent runs under a shell (`zsh -c "...; claude ...; exec $SHELL"`), so
@@ -525,7 +501,6 @@ export async function taskView(session: Session): Promise<TaskView> {
     planReady,
     settingUp: setup?.status === "running" || setup?.status === "held",
   });
-  syncTaskCardInBackground(session, state, pr);
   return {
     id: session.id,
     name: session.name,
@@ -541,7 +516,6 @@ export async function taskView(session: Session): Promise<TaskView> {
     state,
     pr,
     blocked,
-    cardUrl: taskCardUrl(session),
     setup,
     createdAt: session.created_at,
     hostId: null,

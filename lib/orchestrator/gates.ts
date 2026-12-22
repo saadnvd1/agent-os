@@ -18,8 +18,7 @@ import type { RepoCI } from "./repo-ci";
 import { untrusted } from "./untrusted";
 import { markStatusDirty } from "../status/dirty";
 
-export type GateName =
-  "ci" | "review" | "code-review" | "blocked" | "scope" | "stack";
+export type GateName = "ci" | "review" | "code-review" | "blocked" | "scope";
 
 export interface GateOutcome {
   gate: GateName;
@@ -44,11 +43,8 @@ export interface GateInput {
   // A BLOCKED: line, or an approval or question the agent is waiting on.
   blocked: string | null;
   waitingOn: string | null;
-  // Plain-rule scope breaks, and the card scope check when the task has one.
+  // Plain-rule scope breaks.
   ruleBreaks: string[];
-  fromCard: boolean;
-  scope: CheckRow | null;
-  stackRefusal: string | null;
   // Whether a passing independent review covers this commit, and the body
   // carries no AI attribution (tasks/code-review.ts).
   codeReview: CodeReviewGate;
@@ -128,11 +124,11 @@ function noChecks(i: Parameters<typeof ciGate>[0], at: string): GateOutcome {
 
 // A stored check of this exact commit: missing, running or broken waits.
 export function checkGate(
-  gate: "review" | "scope",
+  gate: "review",
   row: CheckRow | null,
   sha: string
 ): GateOutcome {
-  const what = gate === "review" ? "review" : "scope check against the card";
+  const what = "review";
   if (!row || row.sha !== sha)
     return {
       gate,
@@ -155,13 +151,13 @@ export function checkGate(
     return {
       gate,
       state: "fail",
-      reason: `the ${what} of ${short(sha)} ${gate === "review" ? "has blocking findings" : "says it's out of scope"}: ${untrusted(gate === "review" ? "reviewer" : "scope check", (row.detail ?? "").split("\n").slice(0, 4).join(" "))}`,
+      reason: `the ${what} of ${short(sha)} has blocking findings: ${untrusted("reviewer", (row.detail ?? "").split("\n").slice(0, 4).join(" "))}`,
     };
   return { gate, state: "pass" };
 }
 
-// `fast`: the fast lane keeps Saad's hold, the rules on the diff, the stack
-// and the PR body's attribution; no CI, review or card scope check.
+// `fast`: the fast lane keeps Saad's hold, the rules on the diff and the PR
+// body's attribution; no CI or review.
 export function evaluateGates(
   i: GateInput,
   opts: { fast?: boolean } = {}
@@ -185,26 +181,20 @@ export function evaluateGates(
           : { gate: "blocked", state: "pass" };
   const scope: GateOutcome = i.ruleBreaks.length
     ? { gate: "scope", state: "fail", reason: i.ruleBreaks.join("; ") }
-    : i.fromCard && !opts.fast
-      ? checkGate("scope", i.scope, i.sha)
-      : { gate: "scope", state: "pass" };
-  const stack: GateOutcome = i.stackRefusal
-    ? { gate: "stack", state: "fail", reason: i.stackRefusal }
-    : { gate: "stack", state: "pass" };
+    : { gate: "scope", state: "pass" };
   // Its wait is the review gate's own (no passing review of this exact
   // head), which already holds the merge: only paths without that gate (an
-  // approval, a stack's land) read it.
+  // approval) read it.
   const codeReview: GateOutcome = i.codeReview.refusal
     ? { gate: "code-review", state: "fail", reason: i.codeReview.refusal }
     : { gate: "code-review", state: "pass" };
-  if (opts.fast) return [codeReview, blocked, scope, stack];
+  if (opts.fast) return [codeReview, blocked, scope];
   return [
     ciGate(i),
     checkGate("review", i.review, i.sha),
     codeReview,
     blocked,
     scope,
-    stack,
   ];
 }
 

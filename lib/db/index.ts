@@ -9,9 +9,6 @@ import { machineDb } from "./machine-scope";
 // Re-export types and queries
 export * from "./types";
 export { queries, sessionListColumns } from "./queries";
-export * from "./lumifyhub";
-export * from "./lumifyhub-docs";
-export * from "./stacks";
 export * from "./session-parts";
 
 const DB_PATH = dbPath();
@@ -54,7 +51,7 @@ function withInitLock<T>(fn: () => T): T {
   }
 }
 
-// The database holds the LumifyHub token in plain text: keep its files
+// The database holds tokens in plain text: keep its files
 // owner-only. Best effort, and only the files, never their directory.
 function restrictDbFiles(): void {
   for (const file of [DB_PATH, `${DB_PATH}-wal`, `${DB_PATH}-shm`]) {

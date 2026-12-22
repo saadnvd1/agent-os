@@ -4,9 +4,9 @@
 import { writeFileSync } from "fs";
 import { join } from "path";
 import { beforeEach, describe, expect, it } from "vitest";
-import { run } from "../tasks/gh";
-import { restackBranch, type Runner } from "./git";
-import { MERGE_METHODS, type MergeMethod } from "../tasks/merge-methods";
+import { run } from "./tasks/gh";
+import { restackBranch, type Runner } from "./git-restack";
+import { MERGE_METHODS, type MergeMethod } from "./tasks/merge-methods";
 import { tempDir } from "@/lib/test-temp";
 
 const runner: Runner = (cmd, args, cwd) => run(cmd, args, cwd);
@@ -70,7 +70,7 @@ const subjects = async (range: string) =>
   (await git(repo, "log", "--format=%s", range)).split("\n").filter(Boolean);
 
 beforeEach(async () => {
-  root = tempDir("stack-git-");
+  root = tempDir("restack-git-");
   const origin = join(root, "origin.git");
   await git(root, "init", "-q", "--bare", "-b", "main", origin);
   repo = join(root, "repo");
@@ -87,7 +87,7 @@ beforeEach(async () => {
   await git(repo, "push", "-q", "-u", "origin", "main");
 });
 
-describe("a stack on real git", () => {
+describe("a restack on real git", () => {
   it.each(MERGE_METHODS)(
     "cuts the child from the parent's pushed tip, and after a %s merge leaves each level its own commits",
     async (method) => {

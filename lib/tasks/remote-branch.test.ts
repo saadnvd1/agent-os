@@ -64,13 +64,6 @@ describe("deleteTaskBranch", () => {
     expect(deletes()).toEqual([]);
   });
 
-  it("keeps it while the caller knows stacked cards build on it", async () => {
-    expect(
-      (await deleteTaskBranch({ ...base, hasChildren: true })).deleted
-    ).toBe(false);
-    expect(calls).toEqual([]);
-  });
-
   it("keeps a branch with commits pushed after the PR's head, and says why", async () => {
     tip = "b".repeat(40);
     const out = await deleteTaskBranch(base);

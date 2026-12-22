@@ -67,25 +67,6 @@ describe("gate failures count per task and gate", () => {
     expect(merges).toEqual([]);
   });
 
-  it("counts a card task's out-of-scope check the same way", async () => {
-    const t = setup({ card: true });
-    await reviewNow(t.w, "pass", false);
-    // sign_off reading the same verdict isn't another failure.
-    await expect(t.signOff()).rejects.toThrow(/scope failed \(first\)/);
-    await expect(t.signOff()).rejects.toThrow(/scope failed \(first\)/);
-    expect(failureOf(t.task, "scope")).toMatchObject({
-      count: 1,
-      last_sha: t.sha,
-    });
-    t.push("src/b.ts", "export const b = 2;\n");
-    await reviewNow(t.w, "pass", false);
-    expect(failureOf(t.task, "scope")?.count).toBe(2);
-    expect(failureOf(t.task, "scope")?.escalated_at).toBeTruthy();
-    expect(events(t.w).at(-1)).toMatch(
-      /passed; the scope gate is stuck in a loop \(the loop guard\), so it's with the owner now/
-    );
-  });
-
   it("counts a failure once per head, however often and however concurrently that head is judged", async () => {
     const t = setup();
     await reviewNow(t.w);

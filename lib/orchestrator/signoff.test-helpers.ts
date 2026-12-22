@@ -86,13 +86,13 @@ vi.mock("@/lib/status-detector", () => ({
   },
 }));
 
-export const { db, stackQueries, updateSessionRow } = await import("@/lib/db");
+export const { db, updateSessionRow } = await import("@/lib/db");
 export const { createProject } = await import("@/lib/projects");
 export const { createWorkspace, setProjectWorkspace } =
   await import("@/lib/workspaces");
 export const { ensureOrchestrator } = await import("./home");
 export const { runTool } = await import("./serve");
-export const { judge, landDeps, mergeJudged, refundIfRefused } =
+export const { judge, mergeJudged, refundIfRefused } =
   await import("./signoff");
 export const { armTask, mergeArmed } = await import("./armed");
 export const { resumeReviews, review } = await import("./review");
@@ -207,7 +207,6 @@ export function commit(
 // and its PR open at the branch's head.
 export function setup(
   opts: {
-    card?: boolean;
     onMain?: Array<[string, string]>;
     approvals?: boolean;
   } = {}
@@ -244,7 +243,6 @@ export function setup(
   updateSessionRow(db, task, {
     base_branch: "main",
     task_prompt: "Add a",
-    lh_card_id: opts.card ? "card-1" : null,
     pr_number: 7,
   });
   S.pr = {
@@ -286,15 +284,10 @@ export function setup(
 }
 
 // A reviewer that answers without a model, and remembers how it was run.
-export function reviewer(verdict: "pass" | "block", within = true) {
+export function reviewer(verdict: "pass" | "block") {
   const runs: ClaudeRun[] = [];
   const claude = async (run: ClaudeRun) => {
     runs.push(run);
-    if (!run.tools.length)
-      return {
-        within,
-        reason: within ? "matches the card" : "adds billing, not on the card",
-      };
     return verdict === "pass"
       ? { verdict, summary: "Looks right.", findings: [] }
       : {
@@ -313,12 +306,8 @@ export function reviewer(verdict: "pass" | "block", within = true) {
   return { claude, runs };
 }
 
-export const reviewNow = (
-  w: string,
-  verdict: "pass" | "block" = "pass",
-  within = true
-) => {
-  const r = reviewer(verdict, within);
+export const reviewNow = (w: string, verdict: "pass" | "block" = "pass") => {
+  const r = reviewer(verdict);
   return review(w, "add-a", { wait: true, claude: r.claude }).then((text) => ({
     text,
     runs: r.runs,

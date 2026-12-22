@@ -1,12 +1,11 @@
 /**
  * What the server already knows about every session in a workspace, in one
- * shape: its status, what it's doing, its task's PR and CI, and its place in
- * a stack. The orchestrator's `sessions` tool and its event watcher both
+ * shape: its status, what it's doing, and its task's PR and CI. The orchestrator's `sessions` tool and its event watcher both
  * read this.
  */
 
 import { groupNames } from "../session-groups/store";
-import { db, type Session, type StackItemStatus } from "../db";
+import { db, type Session } from "../db";
 import { statusDetector } from "../status-detector";
 import { hostLink } from "../hosts/remote-api";
 import { peerStatus } from "../hosts/peer-sessions";
@@ -78,15 +77,6 @@ export interface SessionFacts {
     // for CHECKLESS_MS (task-state.ts): ms it has been without.
     ciSilentMs?: number;
   } | null;
-  stack: {
-    id: string;
-    name: string;
-    itemId: string;
-    ticket: string | null;
-    position: number;
-    of: number;
-    status: StackItemStatus;
-  } | null;
 }
 
 // Live sessions in the workspace's projects, plus tasks merged in the last
@@ -108,37 +98,6 @@ export function workspaceSessions(
        ORDER BY s.created_at`
     )
     .all(workspaceId) as (Session & { project_name: string })[];
-}
-
-function stackOf(sessionId: string): SessionFacts["stack"] {
-  const row = db
-    .prepare(
-      `SELECT i.id AS item_id, i.ticket, i.position, i.status, s.id, s.name,
-         (SELECT COUNT(*) FROM stack_items WHERE stack_id = s.id) AS total
-       FROM stack_items i JOIN stacks s ON s.id = i.stack_id
-       WHERE i.session_id = ? ORDER BY s.created_at DESC LIMIT 1`
-    )
-    .get(sessionId) as
-    | {
-        item_id: string;
-        ticket: string | null;
-        position: number;
-        status: StackItemStatus;
-        id: string;
-        name: string;
-        total: number;
-      }
-    | undefined;
-  if (!row) return null;
-  return {
-    id: row.id,
-    name: row.name,
-    itemId: row.item_id,
-    ticket: row.ticket,
-    position: row.position + 1,
-    of: row.total,
-    status: row.status,
-  };
 }
 
 export async function statusOf(s: Session): Promise<{
@@ -362,7 +321,6 @@ export async function sessionFacts(
                 awaiting: s.plan_phase === "awaiting",
               },
         task,
-        stack: stackOf(s.id),
       };
     })
   );

@@ -114,7 +114,6 @@ function setup(view: "chat" | "terminal" = "terminal") {
       lastActive: 0,
       branch: "feature/a",
       task: { state: "review", pr, blocked: null, ciSettleIn: 0 },
-      stack: null,
     },
   ];
   let id = 0;
@@ -198,7 +197,7 @@ describe("wakeTasks: failing checks", () => {
     ]);
 
     // The orchestrator's own "CI failed" condition for this head stays quiet.
-    const conds = conditionsFor(t.facts(), [], now, new Set());
+    const conds = conditionsFor(t.facts(), now, new Set());
     recordConditions(t.w, conds, [t.task], now);
     expect(
       recordConditions(t.w, conds, [t.task], now + 20_000).filter((l) =>
@@ -212,7 +211,7 @@ describe("wakeTasks: failing checks", () => {
     updateWorkspace(off.w, { wakeTasksOnPR: false });
     recordConditions(off.w, [], [off.task], now);
     await off.poll();
-    const offConds = conditionsFor(off.facts(), [], now, new Set());
+    const offConds = conditionsFor(off.facts(), now, new Set());
     recordConditions(off.w, offConds, [off.task], now);
     expect(
       recordConditions(off.w, offConds, [off.task], now + 20_000).filter((l) =>

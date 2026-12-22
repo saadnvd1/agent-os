@@ -7,12 +7,11 @@ import type { TaskPR } from "@/lib/tasks/state";
 import { git, makeRepo, WORKTREE_MARK } from "@/lib/done/testing";
 import { tempDir } from "@/lib/test-temp";
 
-// Real repositories; gh, tmux, chat workers and LumifyHub are faked.
+// Real repositories; gh, tmux, and chat workers are faked.
 process.env.CLAUDE_CONFIG_DIR = tempDir("aos-resurrect-claude-");
 
 const prs = new Map<string, TaskPR>();
 const ghCalls: string[][] = [];
-const cards: [string, string][] = [];
 
 vi.mock("@/lib/tasks/gh", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/lib/tasks/gh")>();
@@ -67,11 +66,6 @@ vi.mock("@/lib/chat/runner", async (importOriginal) => ({
   stopChat: () => {},
   chatState: () => null,
 }));
-vi.mock("@/lib/lumifyhub/task-cards", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/lumifyhub/task-cards")>()),
-  syncTaskCardInBackground: (s: { id: string }, state: string) =>
-    cards.push([s.id, state]),
-}));
 vi.mock("@/lib/worktrees", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/worktrees")>()),
   isAgentOSWorktree: (p: string) => p.includes(WORKTREE_MARK),
@@ -107,7 +101,6 @@ const { endedSessions, resolveEnded } = await import("./find");
 beforeEach(() => {
   prs.clear();
   ghCalls.length = 0;
-  cards.length = 0;
   delete process.env.AGENTOS_NO_END_SNAPSHOT;
 });
 
@@ -225,7 +218,6 @@ describe("drop, then resurrect", () => {
     expect(hasRef(t.repo, snapshotRef(s.id))).toBe(false);
     // The conversation file is where Claude looks for it.
     expect(fs.existsSync(transcriptPath(s.dir, s.claudeId))).toBe(true);
-    expect(cards.at(-1)).toEqual([s.id, "working"]);
   });
 
   it("reopens the PR a drop closed, and restores its commits", async () => {

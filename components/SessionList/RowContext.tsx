@@ -23,7 +23,6 @@ export interface RowContextValue {
   orchestratorNames: Map<string, string>;
   // Render order, for shift-click range selection.
   orderedIds: () => string[];
-  cardUrl: (sessionId: string) => string | null | undefined;
   onSelect: (sessionId: string) => void;
   onOpenInTab?: (sessionId: string) => void;
   onRename: (sessionId: string, name: string) => void;

@@ -16,7 +16,7 @@ import {
 } from "./shapes";
 import { TaskShortcut } from "./taskShortcut";
 
-// LumifyHub's code block setup: common languages, and a language lowlight
+// The code block setup: common languages, and a language lowlight
 // doesn't know falls back to plain text instead of throwing.
 const lowlight = createLowlight(common);
 

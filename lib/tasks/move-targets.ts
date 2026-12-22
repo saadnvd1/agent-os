@@ -65,7 +65,6 @@ export function movableSession(s: {
   task_status: string | null;
   moved_to: string | null;
   branch_name: string | null;
-  lh_card_id: string | null;
   role: string | null;
 }): Movable {
   return {
@@ -74,7 +73,7 @@ export function movableSession(s: {
     moving: s.task_status === "moving",
     movedTo: s.moved_to,
     branch: s.branch_name,
-    pinnedHere: !!s.lh_card_id || !!s.role,
+    pinnedHere: !!s.role,
   };
 }
 
@@ -84,7 +83,6 @@ export function movableTask(t: {
   hostId: string | null;
   state: string;
   branch: string | null;
-  cardUrl: string | null;
 }): Movable {
   return {
     hostId: t.hostId,
@@ -92,6 +90,6 @@ export function movableTask(t: {
     moving: t.state === "moving",
     movedTo: null,
     branch: t.branch,
-    pinnedHere: !!t.cardUrl,
+    pinnedHere: false,
   };
 }

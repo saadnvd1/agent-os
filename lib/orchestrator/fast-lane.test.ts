@@ -86,7 +86,7 @@ describe("the fast lane", () => {
   it("still refuses an AI-attributed body, another base and the owner's hold", async () => {
     const t = fastTask();
     S.pr = { ...S.pr!, attribution: "footer" as never };
-    const body = await judge(t.w, session(t.task), false, { count: false });
+    const body = await judge(t.w, session(t.task), { count: false });
     expect(body).toMatchObject({ ok: false });
     expect(!body.ok && body.text).toMatch(/AI attribution/);
 
@@ -142,7 +142,7 @@ describe("a production project", () => {
   it("still waits for CI and a review", async () => {
     const t = setup();
     S.pr = { ...S.pr!, checks: "pending" };
-    const ci = await judge(t.w, session(t.task), false, { count: false });
+    const ci = await judge(t.w, session(t.task), { count: false });
     expect(!ci.ok && ci.text).toMatch(/ci:/);
 
     S.pr = { ...S.pr!, checks: "pass" };

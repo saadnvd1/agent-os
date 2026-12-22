@@ -31,9 +31,7 @@ export const brakesEnabled = () => process.env.AGENTOS_ORCH_BRAKES === "1";
 // A session this young counts as running even before its status shows it.
 const WARMUP_MS = 2 * 60 * 1000;
 
-// A stack row marks a stack the orchestrator started; each of its cards
-// is a start of its own, as a task.
-export type StartKind = "task" | "session" | "stack";
+export type StartKind = "task" | "session";
 
 const iso = (ms: number) => new Date(ms).toISOString();
 
@@ -41,7 +39,7 @@ function startsSince(workspaceId: string, since: number) {
   return db
     .prepare(
       `SELECT target FROM orchestrator_starts
-       WHERE workspace_id = ? AND created_at >= ? AND kind != 'stack'`
+       WHERE workspace_id = ? AND created_at >= ?`
     )
     .all(workspaceId, iso(since)) as { target: string | null }[];
 }
@@ -247,26 +245,5 @@ export function braked<T>(
     const result = await start();
     recordStart(workspaceId, kind, target(result));
     return result;
-  });
-}
-
-// The stack watcher asks before starting each card. A stack the
-// orchestrator started is braked card by card, like any task it starts;
-// one a person started isn't the orchestrator's to hold.
-export async function stackStartGate(
-  stackId: string,
-  itemId: string
-): Promise<string | null> {
-  const row = db
-    .prepare(
-      `SELECT workspace_id FROM orchestrator_starts WHERE kind = 'stack' AND target = ?`
-    )
-    .get(stackId) as { workspace_id: string } | undefined;
-  if (!row) return null;
-  return serially(row.workspace_id, async () => {
-    const why = await refusal(row.workspace_id);
-    if (why) return `Held by the orchestrator's brakes: ${why}`;
-    recordStart(row.workspace_id, "task", itemId);
-    return null;
   });
 }

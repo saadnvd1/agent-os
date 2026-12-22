@@ -26,7 +26,7 @@ import { changedFiles, fullDiff } from "./diff";
 import { diffParts } from "./diff-parts";
 import { countFailure, escalate } from "./escalate";
 import { checkGate, holdingEscalations, recordPass } from "./gates";
-import { reasonSignature, reviewSignature } from "./loop-guard";
+import { reviewSignature } from "./loop-guard";
 import { reviewWanted } from "./held-review";
 import { mergeApprovalsOn, mergeApprovalsSetting } from "./merge-approvals";
 import {
@@ -46,7 +46,6 @@ import {
   reviewRun,
   toVerdict,
 } from "./review-prompt";
-import { checkScope } from "./scope";
 import {
   checkRunRecorder,
   checkRunTotals,
@@ -75,8 +74,7 @@ export function describeReview(row: CheckRow): string {
 }
 
 // What a review reads: a task's PR, or a PR no task owns (external-pr.ts).
-// `id` keys its stored checks; `task` is set only for a task, whose card
-// gets a scope check.
+// `id` keys its stored checks; `task` is set only for a task.
 const baseBranchOf = (id: string) =>
   (
     db.prepare(`SELECT base_branch FROM sessions WHERE id = ?`).get(id) as
@@ -199,16 +197,6 @@ async function reviewJob(
         uiEvidenceNote(files, pr.uiEvidence)
       ),
     });
-    if (task?.lh_card_id)
-      await checkScope({
-        workspaceId,
-        task,
-        sha,
-        files,
-        parts,
-        amendments,
-        claude,
-      });
     return done;
   } finally {
     await removeCheckout(repo, dir);
@@ -226,17 +214,13 @@ function countVerdicts(
   // Held already: the verdict is only stored, for sign_off to read.
   if (holdingEscalations(target.id).length) return "";
   const escalated: string[] = [];
-  for (const gate of ["review", "scope"] as const) {
-    if (gate === "scope" && !target.task?.lh_card_id) continue;
+  for (const gate of ["review"] as const) {
     const row = getCheck(target.id, sha, gate);
     const o = checkGate(gate, row, sha);
     if (o.state === "pass") recordPass(target.id, gate);
     if (o.state !== "fail") continue;
     try {
-      const signature =
-        gate === "review"
-          ? reviewSignature(row?.detail ?? null)
-          : reasonSignature(row?.detail);
+      const signature = reviewSignature(row?.detail ?? null);
       if (
         countFailure(workspaceId, target, o, target.pr.url, sha, { signature })
           .escalated
@@ -271,16 +255,9 @@ export async function reviewAt(
   if (target.task && isFast(target.task))
     return `${target.task.name} is in a fast project: no independent review; it merges through the fast gates.`;
   const known = getCheck(target.id, sha, "review");
-  // A card task's scope check runs after its review; one never stored (a
-  // restart between the two) means running the job again.
-  const scopeMissing =
-    !!target.task?.lh_card_id &&
-    known?.status !== "running" &&
-    !getCheck(target.id, sha, "scope");
   if (
     known &&
     !(opts.resume && known.status === "running") &&
-    !scopeMissing &&
     (known.status === "running" || (!opts.fresh && known.status !== "error"))
   )
     return describeReview(known);
@@ -370,7 +347,7 @@ export async function resumeReviews(
     .prepare(
       `SELECT DISTINCT c.workspace_id, c.session_id, s.name
        FROM orchestrator_checks c LEFT JOIN sessions s ON s.id = c.session_id
-       WHERE c.status = 'running' AND c.kind IN ('review', 'scope')
+       WHERE c.status = 'running' AND c.kind = 'review'
          AND (s.id IS NOT NULL OR c.session_id LIKE '${EXTERNAL_PREFIX}%')`
     )
     .all() as {
@@ -384,7 +361,7 @@ export async function resumeReviews(
       db
         .prepare(
           `SELECT DISTINCT sha FROM orchestrator_checks
-           WHERE session_id = ? AND status = 'running' AND kind IN ('review', 'scope')`
+           WHERE session_id = ? AND status = 'running' AND kind = 'review'`
         )
         .all(row.session_id) as { sha: string }[]
     ).map((r) => r.sha);
@@ -393,7 +370,7 @@ export async function resumeReviews(
       `UPDATE orchestrator_checks SET detail = ?
        WHERE session_id = ? AND status = 'running' AND kind = 'review'`
     ).run(INTERRUPTED, row.session_id);
-    // The job runs a missing scope check again.
+    // A card scope check an older version left running is dropped.
     db.prepare(
       `DELETE FROM orchestrator_checks
        WHERE session_id = ? AND status = 'running' AND kind = 'scope'`

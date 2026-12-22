@@ -237,7 +237,6 @@ export async function busyLabels(): Promise<string[]> {
   if (f.setups) out.push(`${plural(f.setups, "task")} setting up`);
   if (f.simulatorStarts) out.push(plural(f.simulatorStarts, "simulator start"));
   if (f.merges) out.push(plural(f.merges, "merge"));
-  if (f.landings) out.push(`${plural(f.landings, "stack")} landing`);
   const cwd = process.cwd();
   if (fs.existsSync(path.join(cwd, ".next-build.lock"))) out.push("a build");
   try {

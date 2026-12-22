@@ -34,7 +34,6 @@ import {
   writeTranscript,
 } from "../tasks/transcript";
 import { buildTaskBrief, briefFacts } from "../tasks/brief";
-import { syncTaskCardInBackground } from "../lumifyhub/task-cards";
 import { allocatePorts } from "../ports";
 import { loadProjectConfig, portBases } from "../project-config";
 import { ensureSessionDatabase } from "../project-config/database";
@@ -367,7 +366,6 @@ async function bringBack(
 
   const after = row(s.id)!;
   if (restored && after.view !== "chat") await relaunch(after, restored.path);
-  syncTaskCardInBackground(after, "working", null);
   void dropSnapshot(repo, s.id);
   const swept = sweptNote(s.id);
   if (swept) {

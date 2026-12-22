@@ -20,22 +20,21 @@ This review is optional and costs about nine agents. What merges require is the 
 **The goal**: what this change was asked to do. Take the first of these that exists, and add the next ones when they add detail:
 
 1. The task prompt this session was started with (an AgentOS task's first message), or the PR body: `gh pr view <NUMBER> --json title,body`
-2. The LumifyHub card named in the branch, PR title or prompt (through the `lh` CLI; load the `lh` skill first)
-3. The plan in `docs/plans/` the prompt or card points at (local only, gitignored)
-4. The commit messages and this conversation
+2. The plan in `docs/plans/` the prompt points at (local only, gitignored)
+3. The commit messages and this conversation
 
 Write it as a short brief: what was asked for, the "done when" list, and the links. With no goal at all, skip `review-spec-compliance` and say so at the top of the report.
 
 ### 2. Select agents
 
-| Condition                                                                                                                                                                                                                                                    | Agent                        |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------- |
-| A goal was found in step 1                                                                                                                                                                                                                                   | `review-spec-compliance`     |
-| `server.ts`, `lib/security/`, `lib/connect/`, `app/api/`, `mcp/`, `bin/`, `scripts/`, `lib/orchestrator/`, `lib/chat/`, `lib/lumifyhub/`, or any file calling `exec`/`spawn`/`execFile`, reading a request, a header, a path or a file, or building a prompt | `review-security`            |
-| `lib/orchestrator/`, `lib/tasks/`, `lib/stacks/`, `lib/tasks/brief.ts`, or a route or tool that starts, approves, merges or drops work                                                                                                                       | `review-orchestrator-safety` |
-| `lib/chat/`, `lib/db/`, `server.ts`, `lib/stacks/`, `lib/tasks/`, a watcher or background loop, or any `app/api/` route                                                                                                                                      | `review-durability`          |
-| `app/` pages and layouts, `components/`, `hooks/`, `data/`, `stores/`, `contexts/`, `styles/` (not `app/api/`)                                                                                                                                               | `review-frontend`            |
-| Any `.ts`/`.tsx` implementation or `*.test.ts(x)` file, `vitest.config.mts` or `vitest.setup.ts`                                                                                                                                                             | `review-test-quality`        |
+| Condition                                                                                                                                                                                                                                  | Agent                        |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------- |
+| A goal was found in step 1                                                                                                                                                                                                                 | `review-spec-compliance`     |
+| `server.ts`, `lib/security/`, `lib/connect/`, `app/api/`, `mcp/`, `bin/`, `scripts/`, `lib/orchestrator/`, `lib/chat/`, or any file calling `exec`/`spawn`/`execFile`, reading a request, a header, a path or a file, or building a prompt | `review-security`            |
+| `lib/orchestrator/`, `lib/tasks/`, `lib/tasks/brief.ts`, or a route or tool that starts, approves, merges or drops work                                                                                                                    | `review-orchestrator-safety` |
+| `lib/chat/`, `lib/db/`, `server.ts`, `lib/tasks/`, a watcher or background loop, or any `app/api/` route                                                                                                                                   | `review-durability`          |
+| `app/` pages and layouts, `components/`, `hooks/`, `data/`, `stores/`, `contexts/`, `styles/` (not `app/api/`)                                                                                                                             | `review-frontend`            |
+| Any `.ts`/`.tsx` implementation or `*.test.ts(x)` file, `vitest.config.mts` or `vitest.setup.ts`                                                                                                                                           | `review-test-quality`        |
 
 Skip agents whose condition isn't met. When in doubt about `review-security`, run it: it's the one that's expensive to skip.
 

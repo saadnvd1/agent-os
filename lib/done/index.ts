@@ -14,7 +14,6 @@ import { endSessionAgent } from "../sessions/end";
 import { clearQueue } from "../chat/queued";
 import { getProject } from "../projects";
 import { mergeSettled, type TaskPR } from "../tasks";
-import { syncTaskCardInBackground } from "../lumifyhub/task-cards";
 import { statusDetector } from "../status-detector";
 import { judge, mergeJudged } from "../orchestrator/signoff";
 import { isPaused } from "../orchestrator/pause";
@@ -96,7 +95,7 @@ async function mergeThroughGates(
     throw new Error(
       `${s.name} has an open PR (#${pr.number}) and the orchestrator is paused: nothing merges until it resumes.`
     );
-  const verdict = await judge(w, s, false, {
+  const verdict = await judge(w, s, {
     count: opts.by === "orchestrator",
   });
   if (!verdict.ok) {
@@ -115,7 +114,6 @@ function mark(s: Session, status: "merged" | "done", pr: TaskPR | null) {
     if (status === "merged") setPr(db, s.id, { pr_status: "merged" });
   })();
   endPauseOnFinish(s.id);
-  syncTaskCardInBackground(s, status, pr);
   void sessionEnded(s.id, status);
   if (status === "merged") {
     pushMerged(s.id);

@@ -93,7 +93,6 @@ const GATE_WORD: Record<string, string> = {
   "code-review": "Code-review gate failed",
   scope: "Scope gate failed",
   blocked: "Blocked gate failed",
-  stack: "Stack gate failed",
 };
 
 // The failure text names its failing check inside an untrusted fence;

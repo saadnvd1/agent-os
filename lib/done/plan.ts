@@ -4,7 +4,7 @@
  * single done acts on it; the bulk preview shows it.
  */
 
-import { db, stackQueries as sq, type Session } from "../db";
+import type { Session } from "../db";
 import type { TaskPR } from "../tasks";
 import { prFor, projectPathFor } from "../tasks/session";
 import { repoSlug } from "../git-remote";
@@ -22,8 +22,6 @@ export type DonePlan =
       merged: MergedAs | null;
       worktree: FatePreview;
     };
-
-const LIVE_ITEM = new Set(["starting", "running", "pr"]);
 
 const refuse = (reason: string): DonePlan => ({ action: "refuse", reason });
 
@@ -82,11 +80,6 @@ async function taskPlan(s: Session): Promise<DonePlan> {
   if (pr?.state === "OPEN") return { action: "merge", pr };
   if (pr?.state === "MERGED")
     return cleanup(s, "merged", pr, { prHead: pr.head ?? null });
-  const item = sq.itemForSession(db, s.id);
-  if (item && LIVE_ITEM.has(item.status))
-    return refuse(
-      `${s.name} is a card in a running stack and the cards after it wait on its merge: sign it off or drop it`
-    );
   return cleanup(s, "done", pr, null);
 }
 

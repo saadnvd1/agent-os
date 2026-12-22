@@ -213,17 +213,15 @@ describe.each(["token", "connect"] as const)("over a %s link", (transport) => {
       );
     });
 
-    it("refuses a task that's waiting on a person, on a card, or finished, before touching it", async () => {
+    it("refuses a task that's waiting on a person or finished, before touching it", async () => {
       const { id } = await seedTask("feature/held");
       db.prepare(
         `INSERT INTO orchestrator_asks (workspace_id, subject, kind, title) VALUES ('w', ?, 'merge', 'ok?')`
       ).run(id);
       await expect(moveTask(id, hostId)).rejects.toThrow(/open ask/);
-      const card = await seedTask("feature/carded");
-      updateSessionRow(db, card.id, { lh_card_id: "c1" });
-      await expect(moveTask(card.id, hostId)).rejects.toThrow(/Card tasks/);
-      updateSessionRow(db, card.id, { task_status: "merged" });
-      await expect(moveTask(card.id, hostId)).rejects.toThrow(/already merged/);
+      const done = await seedTask("feature/done");
+      updateSessionRow(db, done.id, { task_status: "merged" });
+      await expect(moveTask(done.id, hostId)).rejects.toThrow(/already merged/);
       await expect(moveTask(id, "local")).rejects.toThrow(
         /already on this machine/
       );

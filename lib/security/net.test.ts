@@ -80,7 +80,7 @@ describe("requests from web pages", () => {
     expect(originAllowed(undefined, policy)).toBe(true);
   });
 
-  it("lets LumifyHub's approve page navigate back to the callback only", () => {
+  it("lets an MCP server's sign-in navigate back to the callback only", () => {
     const back = {
       host: "127.0.0.1:3011",
       method: "GET",
@@ -89,30 +89,30 @@ describe("requests from web pages", () => {
     };
     expect(
       requestAllowed(
-        { ...back, url: "/api/lumifyhub/callback?code=c&state=s" },
+        { ...back, url: "/api/mcp-auth/callback?code=c&state=s" },
         policy
       )
     ).toBe(true);
     // A fetch from another page, not a navigation
     expect(
       requestAllowed(
-        { ...back, url: "/api/lumifyhub/callback", fetchMode: "cors" },
+        { ...back, url: "/api/mcp-auth/callback", fetchMode: "cors" },
         policy
       )
     ).toBe(false);
     // Any other path, or a POST, is still refused
     expect(
-      requestAllowed({ ...back, url: "/api/lumifyhub/token" }, policy)
+      requestAllowed({ ...back, url: "/api/mcp-auth/token" }, policy)
     ).toBe(false);
     expect(
       requestAllowed(
-        { ...back, url: "/api/exec?x=/api/lumifyhub/callback" },
+        { ...back, url: "/api/exec?x=/api/mcp-auth/callback" },
         policy
       )
     ).toBe(false);
     expect(
       requestAllowed(
-        { ...back, method: "POST", url: "/api/lumifyhub/callback" },
+        { ...back, method: "POST", url: "/api/mcp-auth/callback" },
         policy
       )
     ).toBe(false);

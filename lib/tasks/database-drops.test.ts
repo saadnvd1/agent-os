@@ -16,10 +16,6 @@ vi.mock("@/lib/worktrees", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/worktrees")>()),
   deleteWorktree: async () => {},
 }));
-vi.mock("@/lib/lumifyhub/task-cards", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/lumifyhub/task-cards")>()),
-  syncTaskCardInBackground: () => {},
-}));
 vi.mock("@/lib/chat/runner", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/chat/runner")>()),
   stopChat: () => {},

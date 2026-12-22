@@ -7,8 +7,6 @@ import { isFinished, needsHuman } from "@/lib/tasks/state";
 import { inboxUiActions } from "@/stores/inboxUi";
 import { newDraft } from "@/stores/drafts";
 import { TaskRow } from "./TaskRow";
-import { BoardTodoSection } from "@/components/LumifyHub";
-import { StacksSection } from "@/components/Stacks";
 import { FeaturesSection } from "@/components/Features";
 
 export function TasksPanel() {
@@ -48,8 +46,6 @@ export function TasksPanel() {
         ))}
       </div>
       <FeaturesSection />
-      <StacksSection />
-      <BoardTodoSection />
       {done.length > 0 && (
         <div className="space-y-2">
           <p className="label-mono text-muted-foreground pt-2">Finished</p>

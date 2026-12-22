@@ -80,7 +80,6 @@ describe("OrchestratorPinRow", () => {
     rollups: new Map(),
     orchestratorNames: new Map(),
     orderedIds: () => [],
-    cardUrl: () => null,
     onSelect,
     onRename: vi.fn(),
     onFork: vi.fn(),

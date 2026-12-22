@@ -43,7 +43,10 @@ export const ROLE_LABELS: Record<ModelRole, { label: string; hint: string }> = {
     label: "Gate review",
     hint: "The independent review a PR passes before it merges",
   },
-  scope: { label: "Scope check", hint: "Whether a diff stays in its card" },
+  scope: {
+    label: "Scope check",
+    hint: "Retired: no check runs on this role any more",
+  },
   interactive: {
     label: "Interactive sessions",
     hint: "Sessions you start and talk to yourself",

@@ -20,7 +20,6 @@ import {
   runTool,
   seedSession,
   setup,
-  stackQueries,
 } from "./signoff.test-helpers";
 
 describe("the PR's real base", () => {
@@ -31,81 +30,21 @@ describe("the PR's real base", () => {
       }
     ).base_branch;
 
-  // The task stacked on a parent item, whose session is on `parentBranch`.
-  function stackOn(
-    t: ReturnType<typeof setup>,
-    parentStatus: "dropped" | "pr" | "merged",
-    parentBranch: string
-  ) {
-    const { project_id } = db
-      .prepare(`SELECT project_id FROM sessions WHERE id = ?`)
-      .get(t.task) as { project_id: string };
-    const parentSession = seedSession({
-      projectId: project_id,
-      name: "parent",
-      task: true,
-      branch: parentBranch,
-    });
-    const item = (
-      id: string,
-      position: number,
-      status: "dropped" | "pr" | "merged",
-      session: string,
-      parent: string | null
-    ) => ({
-      id,
-      position,
-      lh_card_id: `card-${id}`,
-      ticket: id,
-      title: id,
-      parent_item_id: parent,
-      also_item_ids: "[]",
-      blocker_item_ids: JSON.stringify(parent ? [parent] : []),
-      status,
-      session_id: session,
-      base_branch: parent ? parentBranch : "main",
-      base_tip: null,
-      note: null,
-      held_outside: 0,
-    });
-    const parentId = `p-${t.task}`;
-    const childId = `c-${t.task}`;
-    stackQueries.create(
-      db,
-      {
-        id: `stack-${t.task}`,
-        project_id,
-        lh_board_id: `board-${t.task}`,
-        name: "s",
-        max_parallel: 3,
-      },
-      [
-        item(parentId, 0, parentStatus, parentSession, null),
-        item(childId, 1, "pr", t.task, parentId),
-      ]
-    );
-    return () => stackQueries.item(db, childId)!;
-  }
-
   it("diffs a PR GitHub retargeted to main, off a dropped parent's deleted branch, against main", async () => {
-    const t = setup({ card: true });
+    const t = setup();
     // The parent's branch never reaches origin again: it was deleted when
     // the parent was dropped, and GitHub moved the PR to main.
     db.prepare(
       `UPDATE sessions SET base_branch = 'feature/parent-gone' WHERE id = ?`
     ).run(t.task);
-    const child = stackOn(t, "dropped", "feature/parent-gone");
     S.pr = { ...S.pr!, base: "main" };
 
     const { text, runs } = await reviewNow(t.w);
     expect(text).toMatch(/: pass/);
-    // The review and the scope check both read the diff against main.
+    // The review reads the diff against main.
     expect(runs[0].prompt).toContain("A src/a.ts");
-    expect(runs[1].prompt).toContain("A src/a.ts");
-    expect(getCheck(t.task, t.sha, "scope")?.status).toBe("pass");
-    // The task and its stack item now say what GitHub says.
+    // The task now says what GitHub says.
     expect(baseOf(t.task)).toBe("main");
-    expect(child().base_branch).toBe("main");
 
     await expect(t.signOff()).resolves.toMatch(/Merged add-a/);
     expect(merges).toEqual([
@@ -166,20 +105,6 @@ describe("the PR's real base", () => {
     expect(merges).toEqual([]);
   });
 
-  it("keeps a merged parent's child on its branch until the restack moves it", async () => {
-    const t = setup();
-    db.prepare(
-      `UPDATE sessions SET base_branch = 'feature/parent-merged' WHERE id = ?`
-    ).run(t.task);
-    const child = stackOn(t, "merged", "feature/parent-merged");
-    S.pr = { ...S.pr!, base: "main" };
-    await reviewNow(t.w);
-    expect(baseOf(t.task)).toBe("main");
-    expect(child().base_branch).toBe("feature/parent-merged");
-    await expect(t.signOff()).rejects.toThrow(/never moved off its branch/);
-    expect(merges).toEqual([]);
-  });
-
   it("records no base from a closed PR, a bad name, or a branch the task picked", async () => {
     const t = setup();
     const { prFor } = await import("@/lib/tasks/session");
@@ -202,22 +127,11 @@ describe("the PR's real base", () => {
     expect(merges).toEqual([]);
   });
 
-  it("follows a retarget onto the stack parent's own branch", async () => {
-    const t = setup();
-    const child = stackOn(t, "pr", "feature/parent-live");
-    S.pr = { ...S.pr!, base: "feature/parent-live" };
-    const { prFor } = await import("@/lib/tasks/session");
-    await prFor(getTaskSession(t.task), true);
-    expect(baseOf(t.task)).toBe("feature/parent-live");
-    expect(child().base_branch).toBe("feature/parent-live");
-  });
-
   it("voids an unspent approval when the PR's base moves", async () => {
     const t = setup();
     db.prepare(
       `UPDATE sessions SET base_branch = 'feature/parent-gone' WHERE id = ?`
     ).run(t.task);
-    stackOn(t, "dropped", "feature/parent-gone");
     await runTool(t.w, "ask_owner", {
       title: "Merge add-a despite the review?",
       detail: "The review blocks.",
@@ -269,7 +183,6 @@ describe("the PR's real base", () => {
     db.prepare(
       `UPDATE sessions SET base_branch = 'feature/parent-gone' WHERE id = ?`
     ).run(t.task);
-    stackOn(t, "dropped", "feature/parent-gone");
     await reviewNow(t.w);
     expect(getCheck(t.task, t.sha, "review")?.status).toBe("pass");
     S.pr = { ...S.pr!, base: "main" };
@@ -340,18 +253,11 @@ describe("the PR's real base", () => {
     db.prepare(
       `UPDATE sessions SET branch_name = 'feature/child', base_branch = 'feature/parent' WHERE id = ?`
     ).run(t.task);
-    const child = stackOn(t, "pr", "feature/parent");
     S.pr = { ...S.pr!, head, base: "feature/parent" };
 
     const { runs } = await reviewNow(t.w);
     expect(runs[0].prompt).toContain("A c.ts");
     expect(runs[0].prompt).not.toContain("p.ts");
     expect(baseOf(t.task)).toBe("feature/parent");
-    expect(child().base_branch).toBe("feature/parent");
-    // The stack gate still waits for the parent.
-    await expect(t.signOff()).rejects.toThrow(
-      /stacked on .*which has not merged/
-    );
-    expect(merges).toEqual([]);
   });
 });

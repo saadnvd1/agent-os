@@ -91,9 +91,6 @@ export async function judgeExternal(
         prBlocked: label
           ? `${ext.name} carries the label ${untrusted("GitHub", label)}`
           : null,
-        fromCard: false,
-        scope: null,
-        stackRefusal: null,
         // The same gate as a task's: the review of this exact head.
         codeReview: codeReviewGate({
           head: sha,
@@ -149,7 +146,7 @@ export async function signOffExternal(
     workspaceId,
     verdict.approval
       ? `Merged ${ext.name} (not an AgentOS task, ${short(verdict.sha)}) on ${owner()}'s approval of that commit.`
-      : `Merged ${ext.name} (not an AgentOS task, ${short(verdict.sha)}): CI green, review passed, in scope.`
+      : `Merged ${ext.name} (not an AgentOS task, ${short(verdict.sha)}): CI green, review passed.`
   );
   return `Merged ${ext.name}: ${MERGED_AS[method]} at ${short(verdict.sha)}.`;
 }

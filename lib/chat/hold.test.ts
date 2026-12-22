@@ -10,13 +10,7 @@ vi.mock("./worker/client", async (orig) => ({
   waitForExit: vi.fn(async () => {}),
 }));
 
-import {
-  db,
-  stackQueries as q,
-  insertSessionRow,
-  updateSessionRow,
-} from "../db";
-import { seedStack } from "../stacks/testing";
+import { db, insertSessionRow, updateSessionRow } from "../db";
 import { chatHold, collectWhileMoving } from "./hold";
 import { claimNext, enqueue, listQueue } from "./queued";
 import { sendChat, sendChatConfirmed, sendNowRefusal } from "./runner";
@@ -24,7 +18,6 @@ import { registry, type Live } from "./registry";
 import { stopChatAtTurnEnd } from "./stop";
 import * as runner from "./runner";
 import { waitForExit } from "./worker/client";
-import { tempDir } from "@/lib/test-temp";
 
 function chatSession(status = "running"): string {
   const id = randomUUID();
@@ -71,19 +64,6 @@ describe("a held chat", () => {
     updateSessionRow(db, id, { task_status: "running" });
     expect(chatHold(id)).toBeNull();
     expect(claimNext(id)?.text).toBe("wait for me");
-  });
-
-  it("keeps its queue while its stack is landing", () => {
-    const s = seedStack(tempDir("hold-"), [
-      { key: "P", status: "pr", branch: "feature/hold-p", pr: 1 },
-    ]);
-    const id = s.item("P").session_id!;
-    queued(id, "after the land");
-    q.update(db, s.stackId, { status: "landing" });
-    expect(chatHold(id)).toMatch(/landed/);
-    expect(claimNext(id)).toBeNull();
-    q.update(db, s.stackId, { status: "landed" });
-    expect(claimNext(id)?.text).toBe("after the land");
   });
 
   it("queues what's sent meanwhile instead of starting a turn", async () => {

@@ -134,9 +134,18 @@ const LOCKFILES = new Set([
 const escapes = (p: string) =>
   path.isAbsolute(p) || path.normalize(p).split(path.sep)[0] === "..";
 
+// The task's own state folder (its plan) is never part of a change.
+export const isTaskStatePath = (p: string) =>
+  p === ".agentos" || p.startsWith(".agentos/");
+
 // Why the change is outside its task's scope by rule, or [] when it isn't.
 export function ruleBreaks(files: ChangedFile[], added: string): string[] {
   const out: string[] = [];
+  const taskState = files.filter((f) => isTaskStatePath(f.path));
+  if (taskState.length)
+    out.push(
+      `it commits task state under .agentos/ (${taskState.map((f) => f.path).join(", ")}); the plan folder is never part of a change`
+    );
   if (!files.length) out.push("the PR changes no files");
   else if (files.every((f) => LOCKFILES.has(path.basename(f.path))))
     out.push("it changes only lockfiles");

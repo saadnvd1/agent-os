@@ -7,7 +7,6 @@ import { hostKeys } from "../hosts/keys";
 import { gitKeys } from "../git/keys";
 import { devServerKeys } from "../dev-servers/keys";
 import { busKeys } from "../bus";
-import { stackKeys } from "../stacks";
 import { orchestratorKeys } from "../orchestrators";
 import { ruleKeys } from "../orchestrators/rules";
 import { workspaceKeys } from "../workspaces";
@@ -56,7 +55,8 @@ function keysFor(topic: string): QueryKey[] {
       return [taskKeys.all];
     case "stacks":
     case "stack_items":
-      return [stackKeys.all];
+      // Retired tables the triggers still watch; nothing shows them now.
+      return [taskKeys.all];
     case "bus_messages":
       return [busKeys.messages()];
     case "schedules":

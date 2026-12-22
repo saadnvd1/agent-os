@@ -119,13 +119,6 @@ const CleanupDialog = dynamic(
     import("@/components/Archived/CleanupDialog").then((m) => m.CleanupDialog),
   { ssr: false }
 );
-const LumifyHubDialogs = dynamic(
-  () =>
-    import("@/components/LumifyHub/LumifyHubDialogs").then(
-      (m) => m.LumifyHubDialogs
-    ),
-  { ssr: false }
-);
 const ClaimsSheet = dynamic(
   () => import("@/components/Claims/ClaimsSheet").then((m) => m.ClaimsSheet),
   { ssr: false }
@@ -180,7 +173,6 @@ const AppDialogs = memo(function AppDialogs({
       <BookmarksDialog />
       <ChatBookmarksDialog />
       <CleanupDialog />
-      <LumifyHubDialogs />
       <UsageDialog />
       <ClaimsSheet />
       <MoveDialog />

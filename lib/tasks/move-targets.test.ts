@@ -61,7 +61,6 @@ describe("reading a session or a task view", () => {
     task_status: "running",
     moved_to: null,
     branch_name: "feature/x",
-    lh_card_id: null,
     role: null,
   };
 
@@ -78,10 +77,7 @@ describe("reading a session or a task view", () => {
     ).toMatchObject({ live: true, moving: true, movedTo: "spare" });
   });
 
-  it("card tasks and orchestrators stay here", () => {
-    expect(movableSession({ ...session, lh_card_id: "c1" }).pinnedHere).toBe(
-      true
-    );
+  it("orchestrators stay here", () => {
     expect(
       movableSession({ ...session, role: "orchestrator" }).pinnedHere
     ).toBe(true);
@@ -103,14 +99,11 @@ describe("reading a session or a task view", () => {
   });
 
   it("a task view that ended can't move; one moving can", () => {
-    const view = { hostId: null, branch: "b", cardUrl: null };
+    const view = { hostId: null, branch: "b" };
     expect(movableTask({ ...view, state: "merged" }).live).toBe(false);
     expect(movableTask({ ...view, state: "moving" })).toMatchObject({
       live: true,
       moving: true,
     });
-    expect(
-      movableTask({ ...view, state: "working", cardUrl: "u" })
-    ).toMatchObject({ pinnedHere: true });
   });
 });

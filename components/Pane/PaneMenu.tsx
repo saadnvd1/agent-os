@@ -35,9 +35,7 @@ import { exportUiActions } from "@/stores/exportUi";
 import { analystUiActions } from "@/stores/analystUi";
 import { useCanAddAnalyst } from "@/components/Analyst/pair";
 import { useSessionBookmarks } from "@/data/bookmarks";
-import { useDocsWorkspace } from "@/data/lumifyhub/docs";
 import { bookmarksUiActions } from "@/stores/bookmarksUi";
-import { docsUiActions } from "@/stores/docsUi";
 import { paletteActions } from "@/stores/palette";
 import { MoveMenuItems } from "@/components/Tasks/MoveMenuItems";
 
@@ -70,7 +68,6 @@ export function PaneMenu({
   onDetach,
 }: PaneMenuProps) {
   const { data: bookmarks = [] } = useSessionBookmarks(bookmarksSessionId);
-  const docs = useDocsWorkspace(session?.project_id);
   const canAddAnalyst = useCanAddAnalyst(session);
   const copyId = async (id: string) => {
     try {
@@ -178,12 +175,6 @@ export function PaneMenu({
           Command palette
           <DropdownMenuShortcut>⌘K</DropdownMenuShortcut>
         </DropdownMenuItem>
-        {docs && (
-          <DropdownMenuItem onSelect={() => docsUiActions.open(docs.id)}>
-            <BookOpen className="h-4 w-4" />
-            Docs
-          </DropdownMenuItem>
-        )}
         <DropdownMenuSeparator />
         {hasAttachedTmux && (
           <DropdownMenuItem onSelect={onDetach}>

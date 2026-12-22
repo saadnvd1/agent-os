@@ -22,20 +22,6 @@ vi.mock("@/lib/agents/spawn", () => ({
   findProject: () => ({ id: projectId }),
   spawnSession: async () => ({ id: "s1", name: "s" }),
 }));
-vi.mock("@/lib/lumifyhub/task-cards", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/lumifyhub/task-cards")>()),
-  cardForTask: async () => ({
-    project: { id: "p1" },
-    card: { id: "c1", title: "Card" },
-  }),
-  promptFromCard: () => "do the card",
-}));
-vi.mock("@/lib/lumifyhub/connection", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/lumifyhub/connection")>()),
-  requireClient: () => ({
-    getCard: async () => ({ id: "c1", title: "Card" }),
-  }),
-}));
 
 const post = (body: object) =>
   new NextRequest("http://localhost/x", {
@@ -76,26 +62,6 @@ describe("the view a task starts in, by how it was started", () => {
     expect((await aos(["task", "app", "--terminal", "go"])).view).toBe(
       "terminal"
     );
-  });
-
-  it("a LumifyHub card's Run", async () => {
-    const { POST } =
-      await import("@/app/api/lumifyhub/cards/[cardId]/run/route");
-    await POST(post({ projectId }), {
-      params: Promise.resolve({ cardId: randomUUID() }),
-    });
-    expect(calls).toHaveLength(1);
-    expect(calls[0].view).toBeUndefined();
-  });
-
-  it("a stack's card", async () => {
-    const { seedStack } = await import("../stacks/testing");
-    const { startItem } = await import("../stacks/start");
-    const { db, stackQueries } = await import("../db");
-    const s = seedStack("/tmp", [{ key: "a", status: "planned" }]);
-    await startItem(stackQueries.get(db, s.stackId)!, s.item("a"));
-    expect(calls).toHaveLength(1);
-    expect(calls[0].view).toBeUndefined();
   });
 
   it("a schedule's task", async () => {

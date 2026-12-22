@@ -19,7 +19,7 @@ import {
 const execFileAsync = promisify(execFile);
 
 // Runs gh (or another CLI) and resolves stdout. git goes through
-// lib/git-exec, so an injected runner (stacks, the orchestrator's rebase)
+// lib/git-exec, so an injected runner (the orchestrator's rebase)
 // gets the same git as everything else.
 export async function run(
   cmd: string,

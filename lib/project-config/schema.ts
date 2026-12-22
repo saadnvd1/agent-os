@@ -114,8 +114,9 @@ const database = z.strictObject({
   host: z.string().optional(),
 });
 
-// The fields later parts implement are described, and loose inside, so a
-// `.dispatch.json` with extra keys of its own still reads.
+// The retired card-board link. Nothing reads it any more; it stays in the
+// schema so an agentos.json that still has it keeps loading (the file is
+// strict about unknown keys).
 const cards = z.looseObject({
   workspace: z.string().optional(),
   default: z.string().optional(),

@@ -12,7 +12,7 @@
 import fs from "fs";
 import { getDefaultBranch } from "../git";
 import { git, gitOk } from "../git-exec";
-import { restackBranch, outputOf, type Runner } from "../stacks/git";
+import { restackBranch, outputOf, type Runner } from "../git-restack";
 import { run } from "./gh";
 
 export type RefreshResult =

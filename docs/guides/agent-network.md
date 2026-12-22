@@ -54,8 +54,6 @@ aos group rm <session...>         # take sessions out of their group
                                   # task takes --piece <name> to build a waiting
                                   # piece of your own plan)
 aos move <session> <machine>      # carry a task on there ("here" brings it back)
-aos stack <project> [--plan]      # run the project's board as stacked tasks
-aos stacks                        # every stack and where each card is
 aos schedules                     # every schedule, its next run and last outcome
 aos schedule run <name>           # run a schedule now
 aos schedule add --session <s> --every 30m "prompt"  # check in on a session
@@ -65,7 +63,6 @@ aos heavy -- npm test             # take a heavy slot (waits its turn while othe
 aos stop <session>                # stop its turn now; the next message runs as a new turn
 aos done <session>                # finished: merge through the gates, archive
 aos done --all-idle               # the same for every idle session around you
-aos docs [query]                  # LumifyHub pages, when the workspace is linked
 ```
 
 Messages are delivered by typing them into the recipient's terminal, labelled

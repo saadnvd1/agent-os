@@ -24,7 +24,7 @@ export interface Session {
   plan_only?: number | null;
   // The orchestrator session that started this one; null for a person.
   started_by?: string | null;
-  // How it started: session, orchestrator, person, plan, schedule, recipe, stack or remote.
+  // How it started: session, orchestrator, person, plan, schedule, recipe or remote.
   started_via?: string | null;
   // 1 planned, 0 no plan, null not stated; why, in the starter's words.
   plan_decided?: number | null;
@@ -130,10 +130,11 @@ export interface Session {
   // A quick change: the orchestrator session that owns it and edits its
   // worktree itself; it has no agent (orchestrator/quick.ts).
   quick_of?: string | null;
-  // LumifyHub card this task moves (and the board it's on)
-  lh_card_id: string | null;
-  lh_board_id: string | null;
-  lh_card_list: string | null;
+  // Dormant columns from the retired card integration; the split-sessions
+  // migration still moves them.
+  lh_card_id?: string | null;
+  lh_board_id?: string | null;
+  lh_card_list?: string | null;
   // Worktree fields (optional)
   worktree_path: string | null;
   branch_name: string | null;
@@ -203,9 +204,6 @@ export interface Project {
   is_uncategorized: boolean;
   host_id: string;
   workspace_id: string | null;
-  lh_board_id: string | null;
-  lh_board_name: string | null;
-  lh_board_page_id: string | null;
   tier: ProjectTier;
   // What its tasks need from a machine (JSON array), and where that came from.
   machine_needs?: string | null;
@@ -297,9 +295,6 @@ export interface Workspace {
   name: string;
   sort_order: number;
   collapsed: boolean;
-  lh_workspace_id: string | null;
-  lh_workspace_slug: string | null;
-  lh_workspace_name: string | null;
   // The orchestrator's brakes, and the one in force (noted once).
   orch_max_running: number;
   orch_max_starts_per_hour: number;

@@ -1,5 +1,5 @@
 /**
- * `sign_off` and `land`: merges only through the gates, pinned to the
+ * `sign_off`: merges only through the gates, pinned to the
  * commit that was judged. With merge approvals on (merge-approvals.ts),
  * anything touching CI config, build and hook scripts, agent config, deploys
  * or secrets handling goes to Saad whatever the gates say. A repository with
@@ -12,10 +12,7 @@
 import { MERGED_AS, type MergeMethod } from "../tasks/merge-policy";
 import { prFor } from "../tasks/session";
 import { codeReviewGate, signOffTask } from "../tasks";
-import { signOffRefusal } from "../stacks/guard";
-import { getStack, landInBackground } from "../stacks";
-import { LAND_DEFAULTS } from "../stacks/land";
-import { db, stackQueries, type Session } from "../db";
+import { db, type Session } from "../db";
 import { getCheck } from "./checks";
 import { isQuick, quickCodeReview } from "./quick";
 import {
@@ -56,17 +53,15 @@ import { isPaused } from "./pause";
 import { commitTime, fetchRefs, repoOf } from "./repo";
 import { repoHasCI } from "./repo-ci";
 import { DIFF_CAP, review } from "./review";
-import { workspaceStack, workspaceTask } from "./targets";
+import { workspaceTask } from "./targets";
 import { ciSettleIn, waitingState } from "./task-state";
 import { owner, Owner } from "../owner";
 
 const short = (sha: string) => sha.slice(0, 7);
 
-// The heads AgentOS's own restack, or its automatic rebase onto the base,
-// moved the task's branch between.
+// The heads AgentOS's automatic rebase onto the base moved the task's
+// branch between.
 export function restackedOf(task: Session) {
-  const item = stackQueries.itemForSession(db, task.id);
-  if (item) return { from: item.restacked_from, to: item.restacked_to };
   return task.rebased_to
     ? { from: task.rebased_from ?? null, to: task.rebased_to }
     : null;
@@ -77,14 +72,12 @@ export type Verdict =
   | { ok: true; sha: string; pr: number; approval?: number; fast?: true }
   | { ok: false; wait: boolean; text: string };
 
-// Whether the task may merge now, and at which commit. Landing merges a
-// stack bottom-up, so there a parent not merged yet is fine. `count`: a
+// Whether the task may merge now, and at which commit. `count`: a
 // failure counts toward going to Saad; off when a person asked (done from
 // the UI or the CLI), so a cleanup sweep run twice doesn't escalate.
 export async function judge(
   workspaceId: string,
   task: Session,
-  landing = false,
   opts: { count?: boolean } = {}
 ): Promise<Verdict> {
   if (task.task_status !== "running")
@@ -96,8 +89,7 @@ export async function judge(
   const pr = await prFor(task, true);
   if (!pr || pr.state !== "OPEN" || !pr.head)
     return { ok: false, wait: false, text: `${task.name} has no open PR` };
-  // prFor records a retarget to the default branch or the stack parent's
-  // branch; any other base would merge somewhere nobody chose, judged
+  // prFor records a retarget to the default branch; any other base would merge somewhere nobody chose, judged
   // against a branch the task picked.
   if (pr.base && pr.base !== task.base_branch)
     return {
@@ -147,9 +139,6 @@ export async function judge(
       baseName: pr.base ?? task.base_branch,
       review: getCheck(task.id, sha, "review"),
       ...(await waitingState(task)),
-      fromCard: !!task.lh_card_id,
-      scope: getCheck(task.id, sha, "scope"),
-      stackRefusal: landing ? null : signOffRefusal(task.id),
       codeReview: (() => {
         const gate = codeReviewGate({
           head: sha,
@@ -195,9 +184,8 @@ export async function gateVerdict(
   const held = holdingEscalations(work.id);
   // Saad approved merging this exact commit: held or not, it merges once,
   // without a review or any other gate approval stands in for. Approval
-  // doesn't cover what's left: an AI-attributed body, failing CI (running
-  // CI is a wait), and, on an ask the orchestrator raised or a task the
-  // gates don't hold, a stack parent not merged yet. On a held task, an
+  // doesn't cover what's left: an AI-attributed body and failing CI (running
+  // CI is a wait). On a held task, an
   // approval of an earlier commit goes back to him (heldVerdict).
   let approval = latestApproval(workspaceId, workSubject(work.id));
   // The head moved since he approved: his approval follows it when the PR's
@@ -216,11 +204,7 @@ export async function gateVerdict(
   if (approval?.sha === sha) {
     const i = await inputs();
     const approved = `${work.name} (PR #${pr.number} at ${short(sha)}): ${owner()} approved this commit, but`;
-    const stack =
-      approval.raised_by === "orchestrator" || !held.length
-        ? i.stackRefusal
-        : null;
-    const refusal = i.codeReview.refusal ?? stack;
+    const refusal = i.codeReview.refusal;
     if (refusal) return no(`${approved} ${refusal}`);
     const ci = fast
       ? { state: "pass" as const }
@@ -306,8 +290,6 @@ async function failureSignature(
   i: Omit<GateInput, "sha" | "ruleBreaks">
 ): Promise<string | null> {
   if (o.gate === "review") return reviewSignature(i.review?.detail ?? null);
-  if (o.gate === "scope" && i.scope?.status === "block")
-    return reasonSignature(i.scope.detail);
   if (o.gate !== "ci" || i.checks !== "fail") return reasonSignature(o.reason);
   if (failureCounted(work.id, "ci", work.sha)) return null;
   return readCiSignature({
@@ -392,69 +374,4 @@ export async function refundIfRefused(
     if (approval && !merged) refundApproval(approval);
     throw e;
   }
-}
-
-// Asked before each merge of a land: the whole judgement again on the
-// item's head as it is then (a restack moves it), merging only that
-// commit. A head with no review yet gets one started, and the land waits.
-export function landGate(
-  workspaceId: string,
-  claimed = new Map<string, number>()
-) {
-  return async (
-    sessionId: string
-  ): Promise<{ head: string } | { wait: string } | { stop: string }> => {
-    if (isPaused(workspaceId)) return { wait: "the orchestrator is paused" };
-    const task = workspaceTask(workspaceId, sessionId);
-    const verdict = await judge(workspaceId, task, true);
-    if (verdict.ok && verdict.approval) {
-      if (!spendApproval(verdict.approval))
-        return {
-          stop: `${Owner()}'s approval for ${task.name} was already used`,
-        };
-      claimed.set(sessionId, verdict.approval);
-    }
-    if (verdict.ok) return { head: verdict.sha };
-    if (!verdict.wait) return { stop: verdict.text };
-    if (verdict.text.includes("call review"))
-      await review(workspaceId, sessionId).catch(() => {});
-    return { wait: verdict.text };
-  };
-}
-
-// The land's gate and merge: an approval the gate claims is given back if
-// that merge is then refused.
-export function landDeps(workspaceId: string) {
-  const claimed = new Map<string, number>();
-  return {
-    beforeMerge: landGate(workspaceId, claimed),
-    signOff: async (id: string, head?: string) => {
-      const approval = claimed.get(id);
-      claimed.delete(id);
-      await refundIfRefused(id, approval, () =>
-        LAND_DEFAULTS.signOff(id, head)
-      );
-    },
-  };
-}
-
-// Lands a stack when every open item passes now; each merge is judged again
-// at its head right before it happens.
-export async function land(workspaceId: string, ref: string): Promise<string> {
-  const stack = getStack(workspaceStack(workspaceId, ref).id);
-  const open = stack.items.filter((i) => i.status === "pr" && i.taskId);
-  const refusals: string[] = [];
-  for (const item of open) {
-    const task = workspaceTask(workspaceId, item.taskId!);
-    const verdict = await judge(workspaceId, task, true);
-    if (!verdict.ok) refusals.push(verdict.text);
-  }
-  if (refusals.length)
-    throw new Error(`Not landing "${stack.name}":\n${refusals.join("\n")}`);
-  const view = landInBackground(stack.id, landDeps(workspaceId));
-  addNote(
-    workspaceId,
-    `Landing stack "${view.name}": ${open.length} PRs, each through the gates at its own head.`
-  );
-  return `Landing "${view.name}" bottom-up in the background; stack_status shows progress.`;
 }

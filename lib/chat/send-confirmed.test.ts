@@ -83,7 +83,7 @@ describe("sendChatConfirmed", () => {
 
   it("is queued when the worker queued it under a hold that just began", async () => {
     const { id } = fakeWorker("idle", (sid, cmd) => {
-      // What the worker does for a send that lands as a move or Land holds it.
+      // What the worker does for a send that lands as a move holds it.
       enqueue(sid, cmd);
       emit(sid, { type: "queue", queue: listQueue(sid) });
     });

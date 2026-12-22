@@ -14,7 +14,6 @@ const ref = (what: string) => z.string().trim().min(1).max(300).describe(what);
 const session = ref("Session name, project/name, or id from sessions");
 const task = ref("Task name, project/name, id, or its PR (#12)");
 const project = ref("A project of this workspace, by name");
-const stackId = ref("Stack id (or its name) from stack or sessions");
 const view = z
   .enum(["chat", "terminal"])
   .optional()
@@ -72,9 +71,6 @@ export const TOOL_SHAPES = {
       .max(400)
       .optional()
       .describe("How many lines from the end (default 60)"),
-  },
-  cards: {
-    board: ref("One board, by board or project name").optional(),
   },
   logs: {
     project: project.optional(),
@@ -267,12 +263,6 @@ export const TOOL_SHAPES = {
         "What changed and why; the review judges the change against it"
       ),
   },
-  stack: {
-    target: ref("Board or project name"),
-    plan_only: z.boolean().optional(),
-  },
-  stack_status: { id: stackId },
-  land: { id: stackId },
   approve_plan: {
     task,
     message: z

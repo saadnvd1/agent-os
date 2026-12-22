@@ -7,9 +7,9 @@ tools: Read, Grep, Glob, Bash
 
 # Durability review
 
-AgentOS is redeployed under running sessions many times a day: every push to main restarts the live server. Sessions, chat turns, tasks and stacks have to come through a restart, a dropped socket or a crash mid-operation without being lost, run twice or wedged. One Node process serves every session, so anything that blocks its event loop freezes all of them. Flag high-confidence problems in code **introduced or modified by this branch**.
+AgentOS is redeployed under running sessions many times a day: every push to main restarts the live server. Sessions, chat turns and tasks have to come through a restart, a dropped socket or a crash mid-operation without being lost, run twice or wedged. One Node process serves every session, so anything that blocks its event loop freezes all of them. Flag high-confidence problems in code **introduced or modified by this branch**.
 
-Read first: `lib/chat/worker/protocol.ts` (the server ↔ worker messages, `PROTOCOL_VERSION`), `lib/chat/worker/client.ts` and `host.ts`, `lib/chat/store.ts`, `lib/db/migrations.ts` (the runner) and `lib/db/migrations/README.md`, and for tasks and stacks `lib/stacks/start.ts`, `restack.ts`, `land.ts`, `tick.ts`.
+Read first: `lib/chat/worker/protocol.ts` (the server ↔ worker messages, `PROTOCOL_VERSION`), `lib/chat/worker/client.ts` and `host.ts`, `lib/chat/store.ts`, `lib/db/migrations.ts` (the runner) and `lib/db/migrations/README.md`, and for tasks `lib/tasks/start.ts`, `lib/tasks/queue.ts` and `lib/git-restack.ts`.
 
 ## Process
 
@@ -32,7 +32,7 @@ A chat runs in a worker process (in tmux) that outlives the server; the server r
 Terminal sessions are tmux sessions and must be found again by name after a restart. Flag code that kills, renames or recreates a tmux session or worker on startup without checking it's dead, a mode switch or setting change that kills a working agent, and startup work that throws (one bad row must not stop the server from starting; log it and carry on).
 
 **Claim before acting**
-Anything that starts work (a task, a stack item, a review, a merge) records that it's starting in SQLite first, in a guarded update (`UPDATE ... WHERE status = 'planned'` and check `changes`), and startup reconciles claimed-but-unfinished rows. Flag a check-then-act across an `await` with no claim (two ticks both start it), and a long operation (land, restack, sign-off) with no record a restart can resume or fail cleanly from. A failed fetch must fail the operation, never fall back to a stale base.
+Anything that starts work (a task, a review, a merge) records that it's starting in SQLite first, in a guarded update (`UPDATE ... WHERE status = 'planned'` and check `changes`), and startup reconciles claimed-but-unfinished rows. Flag a check-then-act across an `await` with no claim (two ticks both start it), and a long operation (restack, sign-off) with no record a restart can resume or fail cleanly from. A failed fetch must fail the operation, never fall back to a stale base.
 
 **Locks**
 A lock file taken by `O_EXCL` create; a stale lock renamed aside before it's taken (two processes that both judged it stale must not both win); reading a lock never throws.

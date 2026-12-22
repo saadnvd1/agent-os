@@ -61,7 +61,6 @@ export const AREAS: Record<string, string> = {
   status: "Status",
   away: "Away mode",
   plans: "Plans",
-  lumifyhub: "LumifyHub",
   demo: "Demo",
   cli: "Command line",
   analyst: "Analyst",
