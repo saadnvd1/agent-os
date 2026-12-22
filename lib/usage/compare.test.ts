@@ -24,7 +24,7 @@ function turn(o: Partial<CompareTurn>): CompareTurn {
     output_tokens: 0,
     cache_read_tokens: 0,
     cache_write_tokens: 0,
-    model: "claude-sonnet-5-5",
+    model: "claude-sonnet-5-6",
     provider: "anthropic",
     role: "implement",
     duration_ms: 60_000,
@@ -84,7 +84,7 @@ describe("cost estimates", () => {
 
   it("sums spend by model and by role, with totals that agree", () => {
     const rows = [
-      turn({ role: "plan", model: "claude-opus-5-5" }),
+      turn({ role: "plan", model: "claude-opus-5-6" }),
       turn({ role: "implement" }),
       turn({ role: "review", provider: "zai", model: "glm-5.3" }),
       turn({ at: T0 - 1, role: "implement" }),
@@ -93,8 +93,8 @@ describe("cost estimates", () => {
     expect(s.total.turns).toBe(3);
     expect(s.total.costUsd).toBeCloseTo(4 + 2 + 1.4);
     expect(s.models.map((m) => `${m.provider}/${m.model}`)).toEqual([
-      "anthropic/claude-opus-5-5",
-      "anthropic/claude-sonnet-5-5",
+      "anthropic/claude-opus-5-6",
+      "anthropic/claude-sonnet-5-6",
       "zai/glm-5.3",
     ]);
     expect(s.roles.map((r) => r.role)).toEqual(["plan", "implement", "review"]);
@@ -175,9 +175,9 @@ describe("the comparison", () => {
 
     const roleKeys = cmp.roles.map((r) => `${r.role} ${r.provider}/${r.model}`);
     expect(roleKeys).toEqual([
-      "implement anthropic/claude-sonnet-5-5",
+      "implement anthropic/claude-sonnet-5-6",
       "implement deepseek/deepseek-v4-pro",
-      "interactive anthropic/claude-opus-5-5",
+      "interactive anthropic/claude-opus-5-6",
       "review zai/glm-5.3",
       "unrecorded anthropic/unrecorded",
     ]);

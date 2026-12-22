@@ -15,12 +15,14 @@ const CLAUDE_MODEL_OPTIONS: ModelOption[] = [
   { value: "haiku", label: "Haiku" },
 ];
 
-// Codex models that work with a ChatGPT sign-in, checked 2026-10-05.
-// GPT-6 Astra and GPT-6.1 Sol are API-key only; GPT-5.4 retired 2026-08-31.
+// Codex models for a ChatGPT sign-in, from learn.chatgpt.com/docs/models on
+// 2026-12-21. GPT-6.3 Astra shows only on eligible plans; GPT-5.6 left the
+// picker 2026-12-02 and GPT-5.5 retired from sign-in 2026-10-14.
 const CODEX_MODEL_OPTIONS: ModelOption[] = [
+  { value: "gpt-6.2-sol", label: "GPT-6.2 Sol" },
+  { value: "gpt-6.3-astra", label: "GPT-6.3 Astra" },
+  { value: "gpt-6.1-terra", label: "GPT-6.1 Terra" },
   { value: "gpt-6-luna", label: "GPT-6 Luna" },
-  { value: "gpt-5.6-terra", label: "GPT-5.6 Terra" },
-  { value: "gpt-5.6-luna", label: "GPT-5.6 Luna" },
 ];
 
 // Current Gemini models as of 2026-10 (ai.google.dev/gemini-api/docs/models).
@@ -45,7 +47,7 @@ const MODEL_OPTIONS_BY_AGENT: Partial<Record<AgentType, ModelOption[]>> = {
 
 const DEFAULT_MODEL_BY_AGENT: Partial<Record<AgentType, string>> = {
   claude: "opus",
-  codex: "gpt-6-luna",
+  codex: "gpt-6.2-sol",
   gemini: "gemini-3.8-flash",
 };
 

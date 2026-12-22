@@ -67,6 +67,10 @@ export const ANTHROPIC_PROVIDER: ModelProvider = {
   label: "Anthropic (Claude login)",
   api: "anthropic",
   models: [
+    "claude-opus-5-6",
+    "claude-sonnet-5-6",
+    "claude-haiku-5-5",
+    "claude-fable-5-2",
     "claude-opus-5-5",
     "claude-sonnet-5-5",
     "claude-haiku-4-5-20251001",
@@ -127,6 +131,32 @@ export const PROVIDER_PRESETS: ModelProvider[] = [
 // 2026-10-11. DeepSeek and GLM have no cache-write price (a write costs
 // what input does), and DeepSeek's are its peak prices.
 export const DEFAULT_PRICES: Record<string, ModelPrice> = {
+  // Opus/Sonnet 5.6, Fable 5.2 and Haiku 5.5 from Anthropic's pricing page on
+  // 2026-12-21; Haiku 5.5 is its up-to-100k-token-prompt tier.
+  "anthropic/claude-opus-5-6": {
+    input: 4,
+    cacheWrite: 5,
+    cacheRead: 0.2,
+    output: 20,
+  },
+  "anthropic/claude-sonnet-5-6": {
+    input: 2,
+    cacheWrite: 2.5,
+    cacheRead: 0.1,
+    output: 10,
+  },
+  "anthropic/claude-haiku-5-5": {
+    input: 0.1,
+    cacheWrite: 0.125,
+    cacheRead: 0.01,
+    output: 0.5,
+  },
+  "anthropic/claude-fable-5-2": {
+    input: 8,
+    cacheWrite: 10,
+    cacheRead: 0.2,
+    output: 40,
+  },
   "anthropic/claude-opus-5-5": {
     input: 4,
     cacheWrite: 5,
@@ -174,10 +204,10 @@ export const DEFAULT_PRICES: Record<string, ModelPrice> = {
 
 // Claude Code's family aliases, priced as the model each stands for.
 export const ANTHROPIC_ALIASES: Record<string, string> = {
-  opus: "claude-opus-5-5",
-  sonnet: "claude-sonnet-5-5",
-  haiku: "claude-haiku-4-5-20251001",
-  fable: "claude-fable-5-1",
+  opus: "claude-opus-5-6",
+  sonnet: "claude-sonnet-5-6",
+  haiku: "claude-haiku-5-5",
+  fable: "claude-fable-5-2",
 };
 
 // Anthropic is billed by the plan, not per token: a turn there costs a share

@@ -35,19 +35,19 @@ describe("role resolution", () => {
       // The reviewer's advice follows the gate until it's set.
       expect(r.source).toBe(role === "advise" ? "inherited" : "default");
     }
-    expect(resolveRole("plan").model).toBe("claude-opus-5-5");
-    expect(resolveRole("implement").model).toBe("claude-sonnet-5-5");
-    expect(resolveRole("helper").model).toBe("claude-haiku-4-5-20251001");
+    expect(resolveRole("plan").model).toBe("claude-opus-5-6");
+    expect(resolveRole("implement").model).toBe("claude-sonnet-5-6");
+    expect(resolveRole("helper").model).toBe("claude-haiku-5-5");
   });
 
   it("takes Settings over the default, the workspace over Settings, and the task over both", () => {
     const { workspace } = seedWorkspace();
     setModelSettings({
-      roles: { implement: "anthropic/claude-opus-5-5" },
+      roles: { implement: "anthropic/claude-opus-5-6" },
       providers: [deepseek],
     });
     expect(resolveRole("implement")).toMatchObject({
-      model: "claude-opus-5-5",
+      model: "claude-opus-5-6",
       source: "settings",
     });
 
@@ -62,10 +62,10 @@ describe("role resolution", () => {
       "settings"
     );
 
-    const one = parseOverride("anthropic/claude-sonnet-5-5");
+    const one = parseOverride("anthropic/claude-sonnet-5-6");
     expect(
       resolveRole("implement", { workspaceId: workspace.id, override: one })
-    ).toMatchObject({ model: "claude-sonnet-5-5", source: "task" });
+    ).toMatchObject({ model: "claude-sonnet-5-6", source: "task" });
     // A map overrides only the roles it names.
     const map = parseOverride({ plan: "deepseek/deepseek-flash" });
     expect(
@@ -91,7 +91,7 @@ describe("role resolution", () => {
       "deepseek-flash"
     );
     expect(resolveRole("review", { override: one })).toMatchObject({
-      model: "claude-opus-5-5",
+      model: "claude-opus-5-6",
       source: "default",
     });
     expect(resolveRole("scope", { override: one }).source).toBe("default");
@@ -119,8 +119,8 @@ describe("role resolution", () => {
       provider: { id: "anthropic" },
     });
     expect(resolveRole("implement").source).toBe("default");
-    setModelSettings({ roles: { review: "anthropic/claude-opus-5-5" } });
-    expect(resolveRole("review").model).toBe("claude-opus-5-5");
+    setModelSettings({ roles: { review: "anthropic/claude-opus-5-6" } });
+    expect(resolveRole("review").model).toBe("claude-opus-5-6");
   });
 
   it("reads a bare model as Anthropic's", () => {
@@ -246,7 +246,7 @@ describe("agent role bindings", () => {
     const { workspace } = seedWorkspace();
     setModelSettings({ providers: [deepseek] });
     setWorkspaceModels(workspace.id, {
-      roles: { analyze: "anthropic/claude-sonnet-5-5" },
+      roles: { analyze: "anthropic/claude-sonnet-5-6" },
     });
     setProjectModels("proj-1", {
       roles: { analyze: "deepseek/deepseek-v4-pro" },
@@ -256,30 +256,30 @@ describe("agent role bindings", () => {
     ).toMatchObject({ model: "deepseek-v4-pro", source: "project" });
     expect(
       resolveRole("analyze", { workspaceId: workspace.id, projectId: "other" })
-    ).toMatchObject({ model: "claude-sonnet-5-5", source: "workspace" });
+    ).toMatchObject({ model: "claude-sonnet-5-6", source: "workspace" });
     expect(
       resolveRole("analyze", {
         workspaceId: workspace.id,
         projectId: "proj-1",
-        override: "anthropic/claude-opus-5-5",
+        override: "anthropic/claude-opus-5-6",
       }).source
     ).toBe("task");
   });
 
   it("has the reviewer follow the gate's model until it is set", () => {
-    setModelSettings({ roles: { review: "anthropic/claude-sonnet-5-5" } });
+    setModelSettings({ roles: { review: "anthropic/claude-sonnet-5-6" } });
     expect(resolveRole("advise")).toMatchObject({
-      model: "claude-sonnet-5-5",
+      model: "claude-sonnet-5-6",
       source: "inherited",
     });
     setModelSettings({
       roles: {
-        review: "anthropic/claude-sonnet-5-5",
-        advise: "anthropic/claude-opus-5-5",
+        review: "anthropic/claude-sonnet-5-6",
+        advise: "anthropic/claude-opus-5-6",
       },
     });
     expect(resolveRole("advise")).toMatchObject({
-      model: "claude-opus-5-5",
+      model: "claude-opus-5-6",
       source: "settings",
     });
   });

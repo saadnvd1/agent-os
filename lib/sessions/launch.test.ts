@@ -156,17 +156,17 @@ describe("launchSession (a draft's first send)", () => {
       prompt: "c",
       access: "ask",
       startedBy: "orch-1",
-      model: "anthropic/claude-opus-5-5",
+      model: "anthropic/claude-opus-5-6",
     });
     expect(row(mine.session.id)).toMatchObject({
-      model: "claude-opus-5-5",
+      model: "claude-opus-5-6",
       started_by: null,
     });
     expect(row(delegated.session.id)).toMatchObject({
-      model: "claude-sonnet-5-5",
+      model: "claude-sonnet-5-6",
       started_by: "orch-1",
     });
-    expect(row(opus.session.id).model).toBe("claude-opus-5-5");
+    expect(row(opus.session.id).model).toBe("claude-opus-5-6");
     await until(() => sent.length === 3);
   });
 
@@ -180,7 +180,7 @@ describe("launchSession (a draft's first send)", () => {
         model: model as string,
       });
     await expect(
-      start({ review: "anthropic/claude-opus-5-5" })
+      start({ review: "anthropic/claude-opus-5-6" })
     ).rejects.toThrow();
     await expect(start("deepseek/deepseek-v4-pro")).rejects.toThrow();
   });
@@ -196,7 +196,7 @@ describe("launchSession (a draft's first send)", () => {
           baseUrl: "https://omniroute.example.test",
           auth: { kind: "env", name: "OMNIROUTE_API_KEY" },
           authHeader: "bearer",
-          models: ["agy/claude-sonnet-5-5-medium"],
+          models: ["agy/claude-sonnet-5-6-medium"],
           enabled: true,
         },
       ],
@@ -205,18 +205,18 @@ describe("launchSession (a draft's first send)", () => {
       agentType: "claude",
       prompt: "e",
       access: "ask",
-      model: "omniroute/agy/claude-sonnet-5-5-medium",
+      model: "omniroute/agy/claude-sonnet-5-6-medium",
     });
     expect(row(chat.session.id)).toMatchObject({
       view: "chat",
-      model: "agy/claude-sonnet-5-5-medium",
+      model: "agy/claude-sonnet-5-6-medium",
       model_provider: "omniroute",
     });
     await expect(
       launchSession({
         agentType: "claude",
         view: "terminal",
-        model: "omniroute/agy/claude-sonnet-5-5-medium",
+        model: "omniroute/agy/claude-sonnet-5-6-medium",
       })
     ).rejects.toThrow(/only as a chat/);
     // A provider that isn't on is refused, not run on Claude instead.

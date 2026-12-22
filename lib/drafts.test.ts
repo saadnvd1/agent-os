@@ -13,7 +13,7 @@ import {
 const project = (over: Partial<DraftProject> = {}): DraftProject => ({
   id: "p1",
   agent_type: "codex",
-  default_model: "gpt-5.6-terra",
+  default_model: "gpt-6.1-terra",
   host_id: "local",
   is_uncategorized: false,
   ...over,
@@ -29,7 +29,7 @@ describe("newDraft", () => {
     expect(d).toMatchObject({
       projectId: "p1",
       agentType: "codex",
-      model: "gpt-5.6-terra",
+      model: "gpt-6.1-terra",
       access: "full",
       useWorktree: true,
       openPr: false,
