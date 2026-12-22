@@ -4,7 +4,6 @@ import { MachineSwitcher } from "./MachineSwitcher";
 import {
   Archive,
   Star,
-  BookOpen,
   ChefHat,
   Clock,
   FolderGit2,

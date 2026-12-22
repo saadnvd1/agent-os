@@ -5,7 +5,7 @@ import os from "os";
 import path from "path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Session } from "@/lib/db";
-import type { TaskPR, TaskState } from "@/lib/tasks/state";
+import type { TaskPR } from "@/lib/tasks/state";
 import { recordPlaced } from "@/lib/worktree-placed";
 import { commitFile, git, makeRepo, WORKTREE_MARK } from "./testing";
 import { tempDir } from "@/lib/test-temp";

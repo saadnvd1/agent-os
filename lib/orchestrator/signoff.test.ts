@@ -19,7 +19,6 @@ import {
   failureOf,
   followAskHeads,
   getAsk,
-  getCheck,
   git,
   listItems,
   listNotes,

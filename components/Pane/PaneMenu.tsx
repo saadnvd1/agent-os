@@ -2,7 +2,6 @@
 
 import { toast } from "sonner";
 import {
-  BookOpen,
   Command,
   Copy,
   Link,
