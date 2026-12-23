@@ -74,6 +74,10 @@ function onlyReads(command: string): boolean {
   return parts.length > 0 && parts.every((p) => READERS.test(p));
 }
 
+// A line holding a regex literal, as in classes.ts: a pattern being printed,
+// which would match itself.
+const PATTERN_SOURCE = /^(?:match: \[)?\/.+\/[dgimsuy]*\]?,$/;
+
 export function classifyToolResult(r: ToolResult): EnvHit | null {
   if (!r.output) return null;
   const shell = SHELL_TOOLS.has(r.tool.toLowerCase());
@@ -83,7 +87,10 @@ export function classifyToolResult(r: ToolResult): EnvHit | null {
   const reads = shell && onlyReads(command);
   for (const c of ENV_CLASSES) {
     if (c.scope === "shell" ? !shell || reads : r.status !== "error") continue;
-    const line = lines.find((l) => c.match.some((m) => m.test(l.trim())));
+    const line = lines.find(
+      (l) =>
+        !PATTERN_SOURCE.test(l.trim()) && c.match.some((m) => m.test(l.trim()))
+    );
     if (line === undefined) continue;
     if (c.requires && !c.requires.test(text)) continue;
     if (c.except?.command?.test(command) || c.except?.output?.test(text))

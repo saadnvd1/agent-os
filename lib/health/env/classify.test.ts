@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ENV_CLASSES } from "./classes";
 import { classifyToolResult, type ToolResult } from "./classify";
@@ -99,6 +101,11 @@ const positives: [string, ToolResult, string][] = [
       'B="python3 box.py budget_edit.py"; $B show --month 2026-12',
       "zsh: command not found: python3 box.py budget_edit.py"
     ),
+    "not found",
+  ],
+  [
+    "shell-var-not-split",
+    bash('C="ls -la"; $C', "(eval):13: command not found: ls -la"),
     "not found",
   ],
   [
@@ -250,6 +257,22 @@ describe("what is not a failure", () => {
       bash(
         "npm run dev",
         " ⚠ Port 3000 is in use, using available port 3001 instead.",
+        "done"
+      ),
+    ],
+    [
+      "printing the whole class table after a command that isn't a reader",
+      bash(
+        "git fetch -q; git show origin/main:lib/health/env/classes.ts",
+        readFileSync(join(__dirname, "classes.ts"), "utf8"),
+        "done"
+      ),
+    ],
+    [
+      "printing a quoted fixture of a shell error",
+      bash(
+        "git fetch -q; sed -n 90,110p lib/health/env/classify.test.ts",
+        '      "zsh: command not found: python3 box.py"',
         "done"
       ),
     ],
