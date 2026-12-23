@@ -2287,6 +2287,14 @@
       "area": "Chat",
       "text": "An orchestrator that has been idle for a while now starts a fresh, smaller conversation, which uses less of your limit.",
       "url": "https://github.com/saadnvd1/agent-os/pull/658"
+    },
+    {
+      "id": 663,
+      "date": "2026-12-23",
+      "kind": "improved",
+      "area": "Chat",
+      "text": "Quotes in agent messages can now be copied with one tap.",
+      "url": "https://github.com/saadnvd1/agent-os/pull/663"
     }
   ]
 }
