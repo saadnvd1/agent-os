@@ -62,12 +62,19 @@ import {
   refreshSettings,
   refreshedNote,
   releaseConversation,
+  idleFreshDue,
 } from "../refresh";
 import { recordCall, sessionContext } from "../../usage/calls";
 import { parseRateLimit, recordReadings } from "../../usage/rate-limits";
 import { compactContext } from "../compact-context";
 import { COMPACT_BRIEF, COMPACT_INSTRUCTIONS } from "../working-state";
-import { compactionDue, staleLabel, type Staleness } from "../stale";
+import {
+  compactionDue,
+  formatIdle,
+  withBaseTokens,
+  type Staleness,
+} from "../stale";
+import { formatTokens } from "../context";
 import { claudeAuthMessage } from "../../agents/claude-auth-failure";
 import type { WorkerCommand, WorkerEvent } from "./protocol";
 import {
@@ -190,7 +197,7 @@ export class ChatHost {
   // Its line, until the agent's next measure gives the size after.
   private compactedLine: Extract<ChatItem, { kind: "compacted" }> | null = null;
   private compactedBy = "threshold";
-  // An orchestrator gone stale starts over rather than compacting.
+  // An idle orchestrator starting over (startOver).
   private staleRefresh: Staleness | null = null;
   readonly done: Promise<void>;
 
@@ -440,12 +447,17 @@ export class ChatHost {
           // Too late once a turn was measured without it.
           if (!this.turnsRecorded) this.usage = e.totals;
         } else if (e.type === "context") {
+          const context = withBaseTokens(
+            e.context,
+            this.context,
+            this.freshConversation
+          );
           db.prepare(`UPDATE sessions SET chat_context = ? WHERE id = ?`).run(
-            JSON.stringify(e.context),
+            JSON.stringify(context),
             this.session.id
           );
-          this.context = e.context;
-          this.emit(e);
+          this.context = context;
+          this.emit({ ...e, context });
           this.settleCompactedLine(e.context.usedTokens);
           this.refreshIfFull(e.context.usedTokens);
         } else if (e.type === "turn_start") {
@@ -559,6 +571,16 @@ export class ChatHost {
   private sendQueued(now = false, id?: string): boolean {
     if ((!now && this.busy()) || this.closed || this.handingOver())
       return false;
+    // What's queued for an idle orchestrator may wake it cold too.
+    if (this.session.role === "orchestrator" && !this.busy()) {
+      const waiting = listQueue(this.session.id);
+      const first = id ? waiting.find((m) => m.id === id) : waiting[0];
+      const due = first && this.orchestratorDue(first.text);
+      if (due) {
+        this.startOver(due);
+        return false;
+      }
+    }
     const next = claimNext(this.session.id, id);
     if (!next) return false;
     this.emit({ type: "queue" });
@@ -963,13 +985,14 @@ export class ChatHost {
   // "yes" is the reader's choice, made on what the composer showed; "auto"
   // checks for itself.
   private compactFirst(cmd: Extract<WorkerCommand, { type: "send" }>): boolean {
-    if (!cmd.compact || this.busy() || this.closed || this.handingOver())
-      return false;
-    const stale = this.staleNow(cmd.compact);
-    // An orchestrator starts over at its own threshold (lib/chat/refresh);
-    // only one gone stale does it early.
-    if (!stale || (this.session.role === "orchestrator" && !stale.stale))
-      return false;
+    if (this.busy() || this.closed || this.handingOver()) return false;
+    // An orchestrator is never compacted: it starts over (orchestratorDue),
+    // whether or not the send asked.
+    const orchestrator = this.session.role === "orchestrator";
+    const stale = orchestrator
+      ? !cmd.asIs && this.orchestratorDue(cmd.text, cmd.compact)
+      : cmd.compact && this.staleNow(cmd.compact);
+    if (!stale) return false;
     try {
       enqueue(this.session.id, cmd);
     } catch {
@@ -978,16 +1001,8 @@ export class ChatHost {
     }
     moveToFront(this.session.id, cmd.id);
     this.emit({ type: "queue" });
-    // An orchestrator isn't compacted: a summary would carry what it read
-    // from tasks and CI without its untrusted fence. It starts a fresh
-    // conversation from its brief and the database instead, as at its
-    // threshold, and the next worker sends the message.
-    if (this.session.role === "orchestrator") {
-      this.staleRefresh = stale;
-      this.refreshAt = stale.tokens;
-      this.retiring = true;
-      this.retireWaited = true;
-      this.retireIfDone();
+    if (orchestrator) {
+      this.startOver(stale);
       return true;
     }
     this.compacting = {
@@ -1003,6 +1018,31 @@ export class ChatHost {
       `${new Date().toISOString()} compacting ${this.session.id} before a message: ${stale.stale ? `idle ${Math.round(stale.idleMs / 60_000)}m, ` : ""}${stale.tokens} tokens`
     );
     return true;
+  }
+
+  private orchestratorDue(
+    text: string,
+    compact?: "auto" | "yes"
+  ): Staleness | null {
+    // A slash command is for this conversation; background work would keep
+    // the worker, and the message with it.
+    if (text.trimStart().startsWith("/") || this.runningTasks.size) return null;
+    return idleFreshDue(this.context, {
+      state: this.state,
+      provider: this.session.model_provider,
+      compact,
+    });
+  }
+
+  // A summary would carry what an orchestrator read from tasks and CI
+  // without its untrusted fence, so it starts from its brief and the
+  // database instead, and the next worker sends what's queued.
+  private startOver(stale: Staleness): void {
+    this.staleRefresh = stale;
+    this.refreshAt = stale.tokens;
+    this.retiring = true;
+    this.retireWaited = true;
+    this.retireIfDone();
   }
 
   private staleNow(compact: "auto" | "yes"): Staleness | null {
@@ -1088,9 +1128,12 @@ export class ChatHost {
   // with the brief and tells it why. The chat Saad reads goes on, with a
   // line saying where it started over.
   private endConversation(): void {
-    releaseConversation(this.session.id, this.refreshAt);
-    const brief = `its brief${this.session.role === "orchestrator" ? " and the current state from AgentOS" : ""}`;
     const stale = this.staleRefresh;
+    releaseConversation(
+      this.session.id,
+      stale ? -this.refreshAt : this.refreshAt
+    );
+    const brief = `its brief${this.session.role === "orchestrator" ? " and the current state from AgentOS" : ""}`;
     const requested = this.refreshAt === REQUESTED_FRESH;
     this.record({
       id: `note-refresh-${Date.now()}`,
@@ -1099,7 +1142,7 @@ export class ChatHost {
       text: requested
         ? `Fresh start: the agent starts a new conversation with ${brief} at its next message.`
         : stale
-          ? `${staleLabel(stale)}, past its prompt cache: the agent starts a fresh conversation with ${brief} before the next message.`
+          ? `Started fresh after being idle ${formatIdle(stale.idleMs)} (${formatTokens(stale.tokens)} context): the agent has a new conversation with ${brief}.`
           : `Context reached ${Math.round(this.refreshAt / 1000)}k tokens: the agent starts a fresh conversation with ${brief} at its next message.`,
       createdAt: Date.now(),
     });

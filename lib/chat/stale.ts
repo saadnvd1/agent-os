@@ -64,6 +64,37 @@ export function compactionDue(
   };
 }
 
+// An idle orchestrator starts a fresh conversation rather than rewrite a
+// long one into a cold cache: past its cache and over the threshold. A new
+// conversation is its brief, so it must first have grown by a quarter of
+// the threshold, or a brief near it would start over at every wake.
+export function idleRefreshDue(
+  context: ChatContext | null | undefined,
+  opts: { state: ChatState; thresholdTokens: number; now?: number }
+): Staleness | null {
+  const due = compactionDue(context, opts);
+  if (!due?.stale) return null;
+  const base = context?.baseTokens;
+  if (base !== undefined && due.tokens - base < opts.thresholdTokens / 4)
+    return null;
+  return due;
+}
+
+// A measure with its conversation's first one carried along: `fresh` says
+// this worker started the conversation.
+export function withBaseTokens(
+  next: ChatContext,
+  previous: ChatContext | null,
+  fresh: boolean
+): ChatContext {
+  const base = previous
+    ? previous.baseTokens
+    : fresh
+      ? next.usedTokens
+      : undefined;
+  return base === undefined ? next : { ...next, baseTokens: base };
+}
+
 export function formatIdle(ms: number): string {
   const m = Math.floor(ms / 60_000);
   if (m < 120) return `${m}m`;

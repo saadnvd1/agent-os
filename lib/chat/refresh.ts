@@ -4,7 +4,8 @@
  * one with the brief (lib/chat/worker/host). An orchestrator is fed events
  * nonstop, never idles and can't compact itself, so it's on for it by
  * default: its state is in the database and its brief carries it
- * (lib/orchestrator/digest). A task keeps its progress only in its
+ * (lib/orchestrator/digest). One idle past its cache starts over at a
+ * smaller size (lib/chat/stale idleRefreshDue). A task keeps its progress only in its
  * conversation and its branch, so for tasks it's off unless switched on.
  * App-wide, in Settings → Context, with the two sizes at which chats and
  * tasks compact: mid-turn (Claude Code itself, high so a job keeps its
@@ -17,8 +18,16 @@ import { type ModelRole } from "../models/roles";
 import { sessionRole } from "../models/session-role";
 import { SETTING_DEFAULTS } from "../settings/defaults";
 import { MAX_REFRESH_TOKENS, MIN_REFRESH_TOKENS } from "./refresh-limits";
+import type { ChatContext, ChatState } from "./events";
+import {
+  compactionDue,
+  idleRefreshDue,
+  type CompactFirst,
+  type Staleness,
+} from "./stale";
 
 export const ORCHESTRATOR_KEY = "orchestrator.refresh_tokens";
+export const IDLE_ORCHESTRATOR_KEY = "orchestrator.stale_refresh_tokens";
 export const TASK_KEY = "chat.task_refresh_tokens";
 // Named for what it first did: compact chats idle past their cache.
 export const COMPACT_KEY = "chat.stale_compact_tokens";
@@ -42,6 +51,9 @@ export { MIN_REFRESH_TOKENS, MAX_REFRESH_TOKENS } from "./refresh-limits";
 export interface RefreshSettings {
   // Context tokens at which a conversation starts over; 0 is off.
   orchestratorTokens: number;
+  // The same for an orchestrator idle past its cache, at its next message.
+  // 0 is off: it then starts over only past compactTokens.
+  idleOrchestratorTokens: number;
   taskTokens: number;
   // Between turns: a chat over this size (or idle past its cache) is
   // compacted before its next message. 0 is off.
@@ -64,6 +76,10 @@ function read(key: string, fallback: number): number {
 export function refreshSettings(): RefreshSettings {
   return {
     orchestratorTokens: read(ORCHESTRATOR_KEY, DEFAULT_ORCHESTRATOR_TOKENS),
+    idleOrchestratorTokens: read(
+      IDLE_ORCHESTRATOR_KEY,
+      SETTING_DEFAULTS.fresh.idleOrchestratorTokens
+    ),
     taskTokens: read(TASK_KEY, SETTING_DEFAULTS.fresh.taskTokens),
     compactTokens: read(COMPACT_KEY, DEFAULT_COMPACT_TOKENS),
     autoCompactTokens: read(AUTO_COMPACT_KEY, DEFAULT_AUTO_COMPACT_TOKENS),
@@ -100,6 +116,11 @@ export function setRefreshSettings(input: Partial<RefreshSettings>): void {
     checked.push([
       ORCHESTRATOR_KEY,
       checkRefreshTokens(input.orchestratorTokens),
+    ]);
+  if (input.idleOrchestratorTokens !== undefined)
+    checked.push([
+      IDLE_ORCHESTRATOR_KEY,
+      checkRefreshTokens(input.idleOrchestratorTokens),
     ]);
   if (input.taskTokens !== undefined)
     checked.push([TASK_KEY, checkRefreshTokens(input.taskTokens)]);
@@ -188,6 +209,34 @@ export function autoCompactEnv(sessionId: string): Record<string, string> {
   return { [AUTO_COMPACT_ENV]: String(window) };
 }
 
+// Whether an orchestrator starts over before its next message because it has
+// been idle. With that setting off, only a send that asks to compact does
+// it: over the compact threshold, or at any size on the reader's "yes".
+export function idleFreshDue(
+  context: ChatContext | null,
+  opts: {
+    state: ChatState;
+    provider: string | null | undefined;
+    compact?: CompactFirst;
+  }
+): Staleness | null {
+  const s = refreshSettings();
+  const at = (tokens: number) => ({
+    state: opts.state,
+    thresholdTokens: compactThreshold(tokens, opts.provider),
+  });
+  if (s.idleOrchestratorTokens > 0)
+    return idleRefreshDue(context, at(s.idleOrchestratorTokens));
+  if (!opts.compact) return null;
+  const due = compactionDue(
+    context,
+    opts.compact === "yes"
+      ? { state: opts.state, thresholdTokens: 1 }
+      : at(s.compactTokens)
+  );
+  return due?.stale ? due : null;
+}
+
 const k = (tokens: number) => `${Math.round(tokens / 1000)}k`;
 
 // Recorded as the size a conversation ended at when the reader asked for it.
@@ -195,7 +244,8 @@ export const REQUESTED_FRESH = -1;
 
 // The agent's conversation is let go in the database: the next worker
 // starts a new one with the brief and the permissions the server has then.
-// `tokens` is the size it ended at, or REQUESTED_FRESH.
+// `tokens` is the size it ended at, or REQUESTED_FRESH; negated when it
+// started over because it had been idle.
 export function releaseConversation(sessionId: string, tokens: number): void {
   db.prepare(
     `UPDATE sessions SET claude_session_id = NULL, chat_resume_at = NULL,
@@ -210,6 +260,8 @@ export function refreshedNote(role: "orchestrator" | "task", tokens: number) {
     return role === "orchestrator"
       ? `(AgentOS started you on a fresh conversation at the user's request. Your brief and "Where things stand" are current; carry on from them.)`
       : `(AgentOS started you on a fresh conversation at the user's request. Your brief is above; check git status, git log and your PR to see how far you got, then carry on.)`;
+  if (tokens < 0)
+    return `(AgentOS started you on a fresh conversation because you had been idle past your prompt cache: the last one held ${k(-tokens)} tokens of context. Your brief and "Where things stand" are current; carry on from them.)`;
   return role === "orchestrator"
     ? `(AgentOS started you on a fresh conversation: the last one passed ${k(tokens)} tokens of context. Your brief and "Where things stand" are current; carry on from them.)`
     : `(AgentOS started you on a fresh conversation: the last one passed ${k(tokens)} tokens of context. Your brief is above; check git status, git log and your PR to see how far you got, then carry on.)`;

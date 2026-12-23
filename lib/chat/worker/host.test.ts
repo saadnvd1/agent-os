@@ -10,6 +10,7 @@ import { enqueue, listQueue } from "../queued";
 import type { WorkerEvent } from "./protocol";
 import type { RoleExtras } from "./extras";
 import { COMPACT_INSTRUCTIONS } from "../working-state";
+import { setRefreshSettings } from "../refresh";
 import { setNoApprovals } from "@/lib/approvals/no-approvals";
 
 const COMPACT_CMD = `/compact ${COMPACT_INSTRUCTIONS}`;
@@ -2473,11 +2474,11 @@ describe("ChatHost compacts a stale chat before a message", () => {
         `SELECT claude_session_id, chat_refreshed FROM sessions WHERE id = ?`
       )
       .get(id) as { claude_session_id: string | null; chat_refreshed: number };
-    expect(row).toEqual({ claude_session_id: null, chat_refreshed: 412_000 });
+    expect(row).toEqual({ claude_session_id: null, chat_refreshed: -412_000 });
     const note = listItems(id).find((i) => i.kind === "note");
     expect(note).toMatchObject({
       text: expect.stringMatching(
-        /^Idle 2h · 412k context, past its prompt cache: the agent starts a fresh conversation with its brief and the current state from AgentOS/
+        /^Started fresh after being idle 2h \(412k context\): the agent has a new conversation with its brief and the current state/
       ),
     });
     // The next worker tells it why, as an orchestrator.
@@ -2499,6 +2500,130 @@ describe("ChatHost compacts a stale chat before a message", () => {
     expect(sentTexts(current)[0]).toMatch(/\n\n\[AgentOS event\] ci failed$/);
     expect(listQueue(id)).toEqual([]);
     next.close();
+  });
+});
+
+describe("ChatHost starts an idle orchestrator fresh", () => {
+  const HOUR = 60 * 60_000;
+  const bus = {
+    from: "agentos",
+    origin: { kind: "event" as const, label: "AgentOS" },
+  };
+  const measure = (usedTokens: number, idleMs: number, base?: number) => ({
+    usedTokens,
+    maxTokens: 1_000_000,
+    percentage: 20,
+    categories: [],
+    at: Date.now() - idleMs,
+    cacheTtlMs: HOUR,
+    ...(base !== undefined && { baseTokens: base }),
+  });
+  const orchestrator = (
+    usedTokens: number,
+    idleMs = HOUR + 60_000,
+    opts: { base?: number; role?: string; queued?: string } = {}
+  ) =>
+    startHost(opts.role ?? "orchestrator", { resumeId: "conv-1" }, (id) => {
+      getDb()
+        .prepare(`UPDATE sessions SET chat_context = ? WHERE id = ?`)
+        .run(JSON.stringify(measure(usedTokens, idleMs, opts.base)), id);
+      if (opts.queued) enqueue(id, { id: "q1", text: opts.queued, ...bus });
+    });
+  const row = (id: string) =>
+    getDb()
+      .prepare(`SELECT * FROM session_rows WHERE id = ?`)
+      .get(id) as Session;
+  const message = { type: "send" as const, id: "m1", text: "wake up" };
+
+  it.each([
+    ["an event or schedule", { ...bus, compact: "auto" as const }],
+    ["a message typed to it", {}],
+  ])("for %s, then delivers it once", async (_, extra) => {
+    const { id, host, conversation } = await orchestrator(150_000);
+    await host.handle({ ...message, ...extra });
+    await host.done;
+    expect(conversation.send).not.toHaveBeenCalled();
+    expect(row(id).claude_session_id).toBeNull();
+    expect(row(id).chat_refreshed).toBe(-150_000);
+    expect(listItems(id).find((i) => i.kind === "note")).toMatchObject({
+      text: expect.stringContaining("Started fresh after being idle"),
+    });
+
+    const { ChatHost } = await import("./host");
+    current = fakeConversation();
+    const next = new ChatHost(row(id), () => {});
+    expect(started?.resumeId).toBeNull();
+    await next.handle({ type: "drain" });
+    expect(current.send).toHaveBeenCalledOnce();
+    expect((current.send.mock.calls[0] as unknown[])[0]).toContain(
+      "because you had been idle"
+    );
+    expect((current.send.mock.calls[0] as unknown[])[0]).toContain("wake up");
+    expect(listQueue(id)).toEqual([]);
+    next.close();
+  });
+
+  it("when a queued message is what wakes it", async () => {
+    const { id, host, conversation } = await orchestrator(150_000, undefined, {
+      queued: "held",
+    });
+    await host.handle({ type: "drain" });
+    await host.done;
+    expect(conversation.send).not.toHaveBeenCalled();
+    expect(row(id).claude_session_id).toBeNull();
+    expect(listQueue(id).map((m) => m.id)).toEqual(["q1"]);
+  });
+
+  it.each([
+    ["below the size", () => orchestrator(110_000)],
+    ["a warm cache", () => orchestrator(180_000, HOUR - 60_000)],
+    [
+      "barely grown past its brief",
+      () => orchestrator(125_000, undefined, { base: 100_000 }),
+    ],
+    [
+      "an ordinary chat",
+      () => orchestrator(130_000, undefined, { role: "agent" }),
+    ],
+  ])("not with %s", async (_, start) => {
+    const { host, conversation } = await start();
+    await host.handle({ ...message, ...bus, compact: "auto" });
+    expect(conversation.send).toHaveBeenCalledOnce();
+    expect((conversation.send.mock.calls[0] as unknown[])[0]).toBe("wake up");
+    host.close();
+  });
+
+  it("not for Skip once or a slash command", async () => {
+    for (const extra of [{ asIs: true as const }, { text: "/context" }]) {
+      const { host, conversation } = await orchestrator(150_000);
+      await host.handle({ ...message, ...extra });
+      expect(conversation.send).toHaveBeenCalledOnce();
+      host.close();
+    }
+  });
+
+  it("not when switched off", async () => {
+    setRefreshSettings({ idleOrchestratorTokens: 0 });
+    try {
+      const { host, conversation } = await orchestrator(140_000);
+      await host.handle({ ...message, ...bus, compact: "auto" });
+      expect(conversation.send).toHaveBeenCalledOnce();
+      host.close();
+    } finally {
+      setRefreshSettings({ idleOrchestratorTokens: 120_000 });
+    }
+  });
+
+  it("keeps a new conversation's first size for later workers", async () => {
+    const { id, host, conversation } = await startHost("orchestrator");
+    for (const used of [80_000, 95_000])
+      conversation.events.push({ type: "context", context: measure(used, 0) });
+    await tick();
+    expect(JSON.parse(row(id).chat_context!)).toMatchObject({
+      usedTokens: 95_000,
+      baseTokens: 80_000,
+    });
+    host.close();
   });
 });
 

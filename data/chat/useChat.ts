@@ -45,7 +45,7 @@ const sendFrame = (
     images: p.images,
     files: p.files,
     clientId: p.id,
-    ...(p.compact && { compact: true }),
+    ...(p.compact !== undefined && { compact: p.compact }),
   });
 
 // The index of the item with `id`, searched from the end: what changes is

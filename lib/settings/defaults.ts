@@ -5,6 +5,7 @@
 export const SETTING_DEFAULTS = {
   fresh: {
     orchestratorTokens: 200_000,
+    idleOrchestratorTokens: 120_000,
     taskTokens: 0,
     compactTokens: 150_000,
     autoCompactTokens: 300_000,
