@@ -17,7 +17,8 @@ function raw(node: ElementContent): string {
 }
 
 function inline(node: ElementContent): string {
-  if (node.type === "text") return node.value;
+  // A newline in the source is shown as a space; only a <br> breaks the line.
+  if (node.type === "text") return node.value.replace(/\s*\n\s*/g, " ");
   if (!isElement(node)) return "";
   if (node.tagName === "br") return "\n";
   if (node.tagName === "img") return String(node.properties.alt ?? "");
@@ -29,8 +30,7 @@ function flow(nodes: ElementContent[], gap: string): string {
   const out: string[] = [];
   let run = "";
   const flush = () => {
-    // A hard break is a <br> followed by the source's own newline.
-    const text = run.replace(/[ \t]*\n\s*/g, "\n").trim();
+    const text = run.replace(/ *\n */g, "\n").trim();
     if (text) out.push(text);
     run = "";
   };

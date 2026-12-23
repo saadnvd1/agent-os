@@ -46,10 +46,10 @@ describe("copying a quote", () => {
     expect(copy('> "One" and "two"')).toEqual(['"One" and "two"']);
   });
 
-  it("keeps paragraphs and line breaks apart", () => {
-    expect(copy("> First\n> second  \n> third\n>\n> Fourth")).toEqual([
-      "First\nsecond\nthird\n\nFourth",
-    ]);
+  it("keeps paragraphs and hard breaks, not source line wraps", () => {
+    expect(
+      copy("> First\n> second  \n> third\\\n> fourth\n>\n> Fifth")
+    ).toEqual(["First second\nthird\nfourth\n\nFifth"]);
   });
 
   it("puts each list item on its own line", () => {
