@@ -25,6 +25,7 @@ import { addNote } from "./notes";
 import { commitTime } from "./repo";
 import { review, reviewAt, type ReviewOpts } from "./review";
 import { gateVerdict, signOff, type Verdict } from "./signoff";
+import { fastGate } from "./fast-checks";
 import { fullAccessOn } from "./full-access";
 import { signOffTask } from "../tasks";
 import { prFor } from "../tasks/session";
@@ -69,12 +70,25 @@ export async function judgeExternal(
       sha,
     },
     async () => {
+      // A fast project's named checks stand in for the whole of CI, never for
+      // the review: no task made this code. Past the limit, CI decides.
+      const waited = fastGate(ext.project.id, pr, {
+        workspaceId,
+        id: ext.id,
+        sha,
+      });
+      const named = waited?.named ?? null;
+      const timedOut =
+        !!named && waited?.gate.state === "pass" && named.checks !== "pass";
+      const fast =
+        waited && !timedOut ? { ...(named ?? pr), fastCi: waited.gate } : null;
       const review = getCheck(ext.id, sha, "review");
       const label = ext.labels.find((l) => BLOCKED_LABEL.test(l));
       return {
-        checks: pr.checks,
-        failing: pr.failing,
-        failingUrl: pr.failingUrl,
+        checks: (fast ?? pr).checks,
+        failing: (fast ?? pr).failing,
+        failingUrl: (fast ?? pr).failingUrl,
+        fastCi: fast?.fastCi,
         settleIn: ciSettleIn({
           workspaceId,
           taskId: ext.id,
@@ -146,9 +160,9 @@ export async function signOffExternal(
     workspaceId,
     verdict.approval
       ? `Merged ${ext.name} (not an AgentOS task, ${short(verdict.sha)}) on ${owner()}'s approval of that commit.`
-      : `Merged ${ext.name} (not an AgentOS task, ${short(verdict.sha)}): CI green, review passed.`
+      : `Merged ${ext.name} (not an AgentOS task, ${short(verdict.sha)}): ${verdict.note ?? "CI green"}, review passed.`
   );
-  return `Merged ${ext.name}: ${MERGED_AS[method]} at ${short(verdict.sha)}.`;
+  return `Merged ${ext.name}: ${MERGED_AS[method]} at ${short(verdict.sha)}.${verdict.note ? ` ${verdict.note}.` : ""}`;
 }
 
 export async function reviewExternal(

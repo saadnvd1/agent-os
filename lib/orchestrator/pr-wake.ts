@@ -130,6 +130,8 @@ export const commentWakes = (task: string) =>
 interface Watched {
   task: Session;
   pr: TaskPR & { head: string };
+  // What a CI wake is judged on: a fast task's named checks, else the PR.
+  ci: TaskPR & { head: string };
   repo: Repo;
   dir: string;
 }
@@ -165,12 +167,20 @@ export async function wakeTasks(
     } catch {
       continue;
     }
-    watched.push({ task, pr: { ...pr, head: pr.head }, repo, dir });
+    const gate = f.task?.gatePr;
+    const own = { ...pr, head: pr.head };
+    watched.push({
+      task,
+      pr: own,
+      ci: gate ? { ...gate, head: pr.head } : own,
+      repo,
+      dir,
+    });
   }
 
   for (const w of watched) {
     if (isPaused(workspaceId)) return;
-    if (w.pr.checks !== "fail" || !w.pr.failing) continue;
+    if (w.ci.checks !== "fail" || !w.ci.failing) continue;
     // A running loop reads CI as part of its evidence and tells the coder
     // in its next instruction: a task never has two steerers.
     if (liveLoopFor(w.task.id)) continue;
@@ -250,7 +260,7 @@ async function wakeOnCheck(
   w: Watched,
   deps: WakeDeps
 ): Promise<void> {
-  const { task, pr } = w;
+  const { task, ci: pr } = w;
   const key = `check:${pr.head}`;
   if (taken(task.id, key)) return;
   const log: FailedLog | null = await deps
@@ -274,17 +284,29 @@ async function wakeOnCheck(
   markTold(workspaceId, conditionKey(ciKey(pr), task.id), task.id);
 }
 
-export function checkMessage(
-  pr: TaskPR & { head: string },
-  log: FailedLog | null
-): string {
+// Whether a failing check on this task's PR wakes its own agent: not for a
+// quick change (it has none), with wakes off, or while a loop steers it.
+export const wakesAgent = (workspaceId: string, task: Session): boolean =>
+  !!getWorkspace(workspaceId)?.wake_tasks_on_pr &&
+  !task.quick_of &&
+  !liveLoopFor(task.id);
+
+// Where it failed and the log around the error.
+export function checkMessageDetail(pr: TaskPR, log: FailedLog | null): string {
   const step = log?.step ? ` at step ${untrusted("CI", log.step)}` : "";
   const tail = log?.tail
     ? `\n\nThe log around the error:\n${untrusted("CI log", log.tail)}`
     : pr.failingUrl
       ? `\n\nIts details: ${untrusted("CI", pr.failingUrl)}`
       : "";
-  return `CI check ${untrusted("CI", pr.failing ?? "")} failed on your PR #${pr.number} at ${short(pr.head)}${step}.${tail}\n\n${UNTRUSTED_RULE}\n\nFix the root cause (not the check), re-run your checks, then push.`;
+  return `${step}.${tail}\n\n${UNTRUSTED_RULE}`;
+}
+
+export function checkMessage(
+  pr: TaskPR & { head: string },
+  log: FailedLog | null
+): string {
+  return `CI check ${untrusted("CI", pr.failing ?? "")} failed on your PR #${pr.number} at ${short(pr.head)}${checkMessageDetail(pr, log)}\n\nFix the root cause (not the check), re-run your checks, then push.`;
 }
 
 // True once the PR's activity at this fingerprint has been handled.

@@ -1,3 +1,5 @@
+import { untrusted } from "./untrusted";
+import { fastWaitFor } from "./fast-checks";
 import { LOOP_GUARD_COMMITS } from "./loop-guard";
 import { db, type Project, type Session } from "../db";
 import { getDefaultBranch } from "../git";
@@ -38,6 +40,8 @@ export interface BriefProject {
   path: string;
   defaultBranch: string;
   tier?: "production" | "fast";
+  // The checks a fast project's merges wait for (fast-checks.ts).
+  waitFor?: string[];
 }
 
 // Read when the brief is built, so a switch flipped in Settings reaches the
@@ -176,12 +180,12 @@ Act through these tools, not the shell: they're scoped to this workspace and bra
 
 ### Tiers
 
-Every project has a tier (shown on its line above; \`project_tier\` reads or sets it, and you set it only when ${who} says to). production: everything above applies. fast (the default, for ${who}'s internal tools and AgentOS itself): a task's PR merges as soon as it opens or is pushed, so rigorous testing and CI don't hold it. AgentOS arms a fast task by itself when its PR opens, and \`arm\` on one merges it right away. Only these still apply: base, no AI attribution in the PR body, ${who}'s hold (BLOCKED, an open ask, a draft), the rules on the diff (no secrets, nothing outside the repository, not only lockfiles), merge approvals for sensitive files, and the hard lines. There is no ci or review gate and no loop guard, \`review\` doesn't start a reviewer, and a fast task skips the plan step unless you pass plan true. If CI fails after a fast merge you get one event; fix it forward with a task.
+Every project has a tier (shown on its line above; \`project_tier\` reads or sets it, and you set it only when ${who} says to). production: everything above applies. fast (the default, for ${who}'s internal tools and AgentOS itself): a task's PR merges as soon as it opens or is pushed, so rigorous testing and CI don't hold it; a project may name quick checks in its agentos.json (\`fast.waitFor\`, shown on its line above), and then its PR merges once those pass on that exact commit, never waiting for the rest of CI. AgentOS arms a fast task by itself when its PR opens, and \`arm\` on one merges it right away, or once those checks pass. A named check still running is "not yet"; one that fails holds the merge (its task is woken; for a quick change you get one event with the error); one that doesn't appear or finish within 10 minutes stops holding it, and the event says so. \`sign_off\` with direct true doesn't wait. External PRs in a fast project wait for those checks instead of the whole of CI and still need your \`review\`. Only these still apply: base, no AI attribution in the PR body, ${who}'s hold (BLOCKED, an open ask, a draft), the rules on the diff (no secrets, nothing outside the repository, not only lockfiles), merge approvals for sensitive files, and the hard lines. There is no full CI or review gate and no loop guard, \`review\` doesn't start a reviewer, and a fast task skips the plan step unless you pass plan true. If CI fails after a fast merge you get one event; fix it forward with a task.
 
 ${UNTRUSTED_RULE}`;
 
 function projectLine(p: BriefProject): string {
-  return `- ${p.name}: \`${p.path}\` (default branch ${p.defaultBranch}, tier ${p.tier ?? "production"})`;
+  return `- ${p.name}: \`${p.path}\` (default branch ${p.defaultBranch}, tier ${p.tier ?? "production"}${p.waitFor?.length ? `, waits for ${untrusted("agentos.json", p.waitFor.join(", "))}` : ""})`;
 }
 
 // The models of Settings → Models' other providers, by provider: refs to
@@ -283,6 +287,7 @@ export async function loadOrchestratorBrief(session: Session): Promise<string> {
         () => "main"
       ),
       tier: p.tier,
+      waitFor: fastWaitFor(p.id),
     }))
   );
   return orchestratorBrief({

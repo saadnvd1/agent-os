@@ -76,7 +76,12 @@ function sessionConditions(
     // Green is news once it has settled, when sign_off's ci gate passes,
     // so the orchestrator doesn't sign off into the settle window and poll.
     const settling = pr.checks === "pass" && (f.task?.ciSettleIn ?? 0) > 0;
-    if ((pr.checks === "pass" && !settling) || pr.checks === "fail")
+    // A fast merge's named checks are the only CI news before it merges;
+    // the rest is reported after (fast-lane.ts).
+    const gate = f.task?.gatePr;
+    if (gate) {
+      if (gate.checks === "fail") add(ciKey(gate), `${who}: ${ciWord(gate)}`);
+    } else if ((pr.checks === "pass" && !settling) || pr.checks === "fail")
       add(
         ciKey(pr),
         `${who}: ${ciWord(pr)}${pr.checks === "pass" ? " and settled" : ""}`

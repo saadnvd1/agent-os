@@ -134,6 +134,19 @@ const cards = z.looseObject({
     .optional(),
 });
 
+// The checks a fast project's merge waits for (lib/orchestrator/fast-checks.ts):
+// check names as GitHub shows them on the PR, matched exactly.
+// They reach the orchestrator, so one short line with no markup.
+const checkName = z
+  .string()
+  .trim()
+  .min(1)
+  .max(100)
+  .regex(/^[^\p{Cc}\u2028\u2029<>`]+$/u, "not a check name");
+const fast = z.strictObject({
+  waitFor: z.array(checkName).min(1).max(10).optional(),
+});
+
 // How a task's PR merges and what goes after it. The same shape is the
 // global and per-project setting (lib/tasks/merge-policy.ts).
 export const mergeSettings = z.strictObject({
@@ -196,6 +209,7 @@ const shape = {
   repos: z.array(z.string().min(1)).optional(),
   review_skill: z.string().min(1).optional(),
   merge: mergeSettings.optional(),
+  fast: fast.optional(),
   notion: z
     .looseObject({
       vault: z

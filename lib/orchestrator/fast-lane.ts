@@ -1,7 +1,8 @@
 /**
- * The fast lane: a project whose tier is "fast" (project-tier) has no CI
- * wait, independent review or scope check on a task's PR. Its gates are
- * trimmed in gates.ts and signoff.ts; this arms each fast task once when its
+ * The fast lane: a project whose tier is "fast" (project-tier) has no full CI
+ * wait, independent review or scope check on a task's PR; it waits only for
+ * the checks its project names (fast-checks.ts). Its gates are trimmed in
+ * gates.ts and signoff.ts; this arms each fast task once when its
  * PR opens, so armed.ts merges it on the same pass, and watches the CI of
  * what it merged for a while, telling the orchestrator once if that fails.
  */

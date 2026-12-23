@@ -13,7 +13,7 @@ const TIERS: { value: Tier; label: string }[] = [
 ];
 
 // A workspace's projects, each switched between production (every merge gate)
-// and fast (a task's PR merges as soon as it opens).
+// and fast (a task's PR merges without the full CI wait or a review).
 export function ProjectTiersForm({ workspaceId }: { workspaceId: string }) {
   const { data: projects } = useProjectsQuery();
   const update = useUpdateProject();
@@ -24,7 +24,7 @@ export function ProjectTiersForm({ workspaceId }: { workspaceId: string }) {
   return (
     <SettingSection
       title="Projects"
-      help="Production: CI, the independent review and the scope gate every merge. Fast: a task's PR merges as soon as it opens."
+      help="Production: CI, the independent review and the scope gate every merge. Fast: a task's PR merges as soon as it opens, or once the quick checks its project names pass."
     >
       {mine.map((p) => (
         <PickerSetting<Tier>

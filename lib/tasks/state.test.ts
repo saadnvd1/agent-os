@@ -8,6 +8,7 @@ import {
   rerunsToLookUp,
   settleReruns,
   trustPromptKeys,
+  namedChecks,
   type ActionsRun,
   type TaskPR,
 } from "./state";
@@ -91,6 +92,63 @@ describe("canSignOff", () => {
     expect(canSignOff(pr({ checks: "fail" }), { ci: false }).ok).toBe(true);
     expect(canSignOff(pr({ checks: "pending" }), { ci: false }).ok).toBe(true);
     expect(canSignOff(pr({ state: "CLOSED" }), { ci: false }).ok).toBe(false);
+  });
+});
+
+describe("namedChecks", () => {
+  const run = (name: string, conclusion: string, workflowName = "CI") => ({
+    __typename: "CheckRun",
+    workflowName,
+    name,
+    status: "COMPLETED",
+    conclusion,
+    detailsUrl: `https://x/${conclusion}`,
+  });
+
+  it("fails a name skipped because something else failed", () => {
+    const skipped = run("Build", "SKIPPED");
+    expect(
+      namedChecks([run("Static", "FAILURE"), skipped]).at(-1)?.checks
+    ).toBe("fail");
+    expect(
+      namedChecks([run("Static", "SUCCESS"), skipped]).at(-1)?.checks
+    ).toBe("pass");
+  });
+
+  it("holds a skipped name while an upstream job is cancelled or re-running", () => {
+    const skipped = run("Static", "SKIPPED");
+    const rerun = { ...run("Build", ""), status: "IN_PROGRESS" };
+    for (const upstream of [run("Build", "CANCELLED"), rerun])
+      expect(namedChecks([upstream, skipped]).at(-1)?.checks).toBe("pending");
+  });
+
+  it("judges each name on its own", () => {
+    expect(
+      namedChecks([
+        run("Static", "SUCCESS"),
+        run("Test", "FAILURE"),
+        run("Skip", "SKIPPED"),
+        run("Gone", "CANCELLED"),
+      ])
+    ).toEqual([
+      { name: "Static", checks: "pass", url: null },
+      { name: "Test", checks: "fail", url: "https://x/FAILURE" },
+      // Skipped while something failed: it may never have had its turn.
+      { name: "Skip", checks: "fail", url: "https://x/FAILURE" },
+      { name: "Gone", checks: "pending", url: null },
+    ]);
+  });
+
+  it("drops a cancelled run replaced by a passing one, and fails a shared name", () => {
+    expect(
+      namedChecks([run("Static", "CANCELLED"), run("Static", "SUCCESS")])[0]
+    ).toMatchObject({ checks: "pass" });
+    expect(
+      namedChecks([
+        run("Static", "SUCCESS"),
+        run("Static", "FAILURE", "Other"),
+      ])[0]
+    ).toMatchObject({ checks: "fail" });
   });
 });
 

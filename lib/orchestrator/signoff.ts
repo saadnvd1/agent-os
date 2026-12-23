@@ -39,6 +39,7 @@ import {
 } from "./loop-guard";
 import { addNote } from "./notes";
 import { isFast } from "../project-tier/getProjectTier";
+import { fastGate } from "./fast-checks";
 import { recordFastMerge } from "./fast-lane-state";
 import { latestApproval, refundApproval, spendApproval } from "./ask-approvals";
 import { workSubject } from "./asks";
@@ -68,7 +69,15 @@ export function restackedOf(task: Session) {
 
 // `approval`: Saad approved this merge on his asks list, for this commit.
 export type Verdict =
-  | { ok: true; sha: string; pr: number; approval?: number; fast?: true }
+  | {
+      ok: true;
+      sha: string;
+      pr: number;
+      approval?: number;
+      fast?: true;
+      // How a fast project's named checks went (fast-checks.ts).
+      note?: string;
+    }
   | { ok: false; wait: boolean; text: string };
 
 // Whether the task may merge now, and at which commit. `count`: a
@@ -120,10 +129,14 @@ export async function judge(
       wait: true,
       text: `${task.name} (PR #${pr.number} at ${short(sha)}) can't merge yet: ${quick.wait}`,
     };
+  const waited = fast
+    ? fastGate(task.project_id, pr, { workspaceId, id: task.id, sha })
+    : null;
   return gateVerdict(
     workspaceId,
     { id: task.id, name: task.name, repo, refs: task, pr, sha },
     async () => ({
+      fastCi: waited?.gate,
       checks: pr.checks,
       failing: pr.failing,
       failingUrl: pr.failingUrl,
@@ -205,13 +218,21 @@ export async function gateVerdict(
     const approved = `${work.name} (PR #${pr.number} at ${short(sha)}): ${owner()} approved this commit, but`;
     const refusal = i.codeReview.refusal;
     if (refusal) return no(`${approved} ${refusal}`);
-    const ci = fast
-      ? { state: "pass" as const }
-      : ciGate({ sha, ...i, repoCI: await repoCIFor(repo, work, i) });
+    const ci: Omit<GateOutcome, "gate"> =
+      i.fastCi ??
+      (fast
+        ? { state: "pass" }
+        : ciGate({ sha, ...i, repoCI: await repoCIFor(repo, work, i) }));
     if (ci.state === "fail") return no(`${approved} ${ci.reason}`);
     if (ci.state === "wait") return no(`${approved} ${ci.reason}`, true);
     // "escalate" is a repository with no CI: Saad is who that goes to.
-    return { ok: true, sha, pr: pr.number, approval: approval.id };
+    return {
+      ok: true,
+      sha,
+      pr: pr.number,
+      approval: approval.id,
+      note: ci.note,
+    };
   }
   if (held.length)
     return heldVerdict(workspaceId, work, held, pr.url, sha, pr.number, moved);
@@ -246,7 +267,8 @@ export async function gateVerdict(
 
   const ruled = ruleBreaks(files, await addedLines(repo, base, sha));
   const live = await inputs();
-  const repoCI = fast ? undefined : await repoCIFor(repo, base, live);
+  const repoCI =
+    fast || live.fastCi ? undefined : await repoCIFor(repo, base, live);
   const outcomes = evaluateGates(
     { sha, ruleBreaks: ruled, ...live, repoCI },
     { fast }
@@ -259,10 +281,16 @@ export async function gateVerdict(
     );
   const failed = outcomes.filter((o) => o.state === "fail");
   const waiting = outcomes.filter((o) => o.state === "wait");
-  if (!failed.length && !waiting.length)
-    return fast
-      ? { ok: true, sha, pr: pr.number, fast: true }
-      : { ok: true, sha, pr: pr.number };
+  if (!failed.length && !waiting.length) {
+    const note = outcomes.find((o) => o.gate === "ci")?.note;
+    return {
+      ok: true,
+      sha,
+      pr: pr.number,
+      ...(fast && { fast: true as const }),
+      ...(note && { note }),
+    };
+  }
   const lines: string[] = [];
   // The fast lane has no loop guard: a failure is told, never counted.
   if (opts.count === false || fast)
@@ -346,13 +374,17 @@ export async function mergeJudged(
   addNote(
     workspaceId,
     verdict.fast
-      ? `Merged ${task.name} (PR #${verdict.pr}, ${short(verdict.sha)}) on the fast lane: no CI wait or review.`
+      ? `Merged ${task.name} (PR #${verdict.pr}, ${short(verdict.sha)}) on the fast lane: ${fastLaneSaid(verdict.note)}.`
       : verdict.approval
         ? `Merged ${task.name} (PR #${verdict.pr}, ${short(verdict.sha)}) on ${owner()}'s approval of that commit.`
         : `Merged ${task.name} (PR #${verdict.pr}, ${short(verdict.sha)}): CI green, review passed, in scope.`
   );
-  return `Merged ${task.name}: PR #${verdict.pr} ${method ? MERGED_AS[method] : "merged"} at ${short(verdict.sha)}.`;
+  const said = verdict.note ? ` ${verdict.note}.` : "";
+  return `Merged ${task.name}: PR #${verdict.pr} ${method ? MERGED_AS[method] : "merged"} at ${short(verdict.sha)}.${said}`;
 }
+
+export const fastLaneSaid = (note?: string) =>
+  note ? `${note}; no full CI wait or review` : "no CI wait or review";
 
 // An approval is claimed before the merge, so two merges can't both use it,
 // and given back when GitHub or the checks refuse that merge: it is spent

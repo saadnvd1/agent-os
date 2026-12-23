@@ -9,6 +9,7 @@ import {
   checksVerdict,
   failingCheck,
   failingUrl,
+  namedChecks,
   rerunsToLookUp,
   settleReruns,
   type ActionsRun,
@@ -116,6 +117,7 @@ export async function toTaskPR(repoDir: string, pr: ListedPR): Promise<TaskPR> {
     failing: failingCheck(rollup),
     failingUrl: failingUrl(rollup),
     checkCount: (pr.statusCheckRollup ?? []).length,
+    ...(pr.state === "OPEN" && { runs: namedChecks(rollup) }),
     attribution:
       pr.body === undefined ? undefined : (attributionIn(pr.body) ?? null),
     scopeChange: parseScopeChange(pr.body),

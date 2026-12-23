@@ -13,6 +13,8 @@ export interface TaskPR {
   // The head commit the checks ran on, and the first failing check's name.
   head?: string;
   failing?: string | null;
+  // Each check on the head by name; only an open PR read from GitHub has them.
+  runs?: NamedCheck[];
   // Where that check's run is (an Actions job URL for a workflow check).
   failingUrl?: string | null;
   // How many checks are registered on the head.
@@ -31,6 +33,13 @@ export interface TaskPR {
   // The branch it merges into, as GitHub has it now: it moves when the
   // PR is retargeted (a stacked parent's branch deleted, say).
   base?: string;
+}
+
+export interface NamedCheck {
+  name: string;
+  checks: ChecksVerdict;
+  // A failing check's details page.
+  url: string | null;
 }
 
 export type TaskState =
@@ -369,6 +378,27 @@ export function failingCheck(rollup: RollupEntry[]): string | null {
 
 export const failingUrl = (rollup: RollupEntry[]): string | null =>
   firstFailing(rollup)?.detailsUrl ?? null;
+
+// The rollup one check name at a time: workflows can share a name, and then
+// every one of them has to pass. A skipped name (a job that needs one which
+// failed or hasn't finished) says nothing until the whole rollup passes.
+export function namedChecks(rollup: RollupEntry[]): NamedCheck[] {
+  const byName = new Map<string, RollupEntry[]>();
+  for (const c of rollup) {
+    const name = c.name ?? c.context;
+    if (name) byName.set(name, [...(byName.get(name) ?? []), c]);
+  }
+  const overall = checksVerdict(rollup);
+  return [...byName].map(([name, group]) => {
+    const unran =
+      overall !== "pass" && group.every((c) => c.conclusion === "SKIPPED");
+    return {
+      name,
+      checks: unran ? overall : checksVerdict(group),
+      url: failingUrl(unran ? rollup : group),
+    };
+  });
+}
 
 // Keys that answer Claude's folder-trust prompt with "trust", or null when the
 // pane isn't showing it. The selection marker starts on "No, exit".

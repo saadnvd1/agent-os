@@ -26,6 +26,7 @@ import { commitTime, repoOf } from "./repo";
 import { CHECKLESS_MS, checklessFor, ciSettleIn } from "./task-state";
 import { repoHasCI } from "./repo-ci";
 import { markStatusDirty } from "../status/dirty";
+import { gatePrOf } from "./fast-checks";
 import { settledHow } from "../sidebar/shelves";
 
 export type FactStatus = "running" | "waiting" | "idle" | "dead";
@@ -69,6 +70,9 @@ export interface SessionFacts {
   task: {
     state: TaskState;
     pr: TaskPR | null;
+    // For a fast task whose project names checks: the PR as they see it
+    // (fast-checks.ts).
+    gatePr?: TaskPR;
     blocked: string | null;
     // With CI green on the PR's head: seconds until it counts as settled
     // (task-state.ts), when the CI-green event goes out.
@@ -229,6 +233,7 @@ async function taskFacts(
   return {
     state: view.state,
     pr: view.pr,
+    gatePr: gatePrOf(s, view.pr),
     blocked: view.blocked,
     ciSettleIn: await settleIn(workspaceId, s, view.pr),
     ciSilentMs: await silentFor(s, view.pr),
@@ -256,6 +261,7 @@ async function remoteTaskFacts(
   return {
     state,
     pr,
+    gatePr: gatePrOf(s, pr),
     blocked: waiting.blocked,
     ciSettleIn: await settleIn(workspaceId, s, pr),
     ciSilentMs: await silentFor(s, pr),

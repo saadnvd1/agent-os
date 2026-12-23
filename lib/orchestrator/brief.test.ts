@@ -31,6 +31,28 @@ describe("the orchestrator brief", () => {
   });
 });
 
+describe("a fast project's checks in the brief", () => {
+  it("says which it waits for on the project's line", () => {
+    const line = (waitFor?: string[]) =>
+      orchestratorBrief({
+        workspace: "w",
+        projects: [
+          {
+            name: "p",
+            path: "/p",
+            defaultBranch: "main",
+            tier: "fast",
+            waitFor,
+          },
+        ],
+      });
+    expect(line(["Static"])).toMatch(
+      /tier fast, waits for .*>Static<\/untrusted>\)/
+    );
+    expect(line()).toContain("tier fast)");
+  });
+});
+
 describe("other providers' models in the brief", () => {
   it("lists them by ref so the owner can ask for one by name", () => {
     const text = orchestratorBrief({
