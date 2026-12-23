@@ -41,6 +41,26 @@ doesn't ignore it or the worktree already has it. It never fails a setup, and
 `AGENTOS_NO_BUILD_CACHES=1` switches it off. Other stacks add their defaults in
 `lib/worktree-deps/caches.ts`.
 
+`fast.waitFor` names the CI checks a **fast** project's merge waits for, as
+GitHub shows them on the PR (matched exactly):
+
+```json
+{ "fast": { "waitFor": ["Static"] } }
+```
+
+The PR merges once every named check has passed on its exact head commit,
+without waiting for the rest of CI. A failed one holds the merge. One that
+never appears, or doesn't finish within 10 minutes, stops holding it, so a CI
+outage can't block the project. With none named a fast PR merges as soon as it
+opens. Production projects ignore it.
+
+Once a named check has failed on a commit, only a pass of every named check
+merges it, however long a re-run takes. A skipped named check counts as
+passed only once all of CI passes. If the config file can't be read, a fast
+project's merges are refused until it is fixed (`sign_off` with `direct` still
+merges). A name is one line of up to 100 characters. See
+[Fast projects](orchestrator.md).
+
 `merge` sets the project's merge method and branch clean-up (see
 [Merging settings](../guides/tasks.md)).
 

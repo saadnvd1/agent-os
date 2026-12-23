@@ -160,6 +160,24 @@ const onceLines = (w: string) =>
       .all(w) as { line: string }[]
   ).map((r) => r.line);
 
+describe("wakeTasks: a fast task's named checks", () => {
+  it("is woken for a named check only, so another can't use up the head's wake", async () => {
+    const t = setup();
+    t.setPR({ checks: "fail", failing: "Test" });
+    const [f] = t.facts();
+    const gate = { ...f.task!.pr!, checks: "pending" as const, failing: null };
+    let gatePr: TaskPR = gate;
+    const facts = () => [{ ...f, task: { ...f.task!, gatePr } }];
+    recordConditions(t.w, [], [t.task], now);
+    await wakeTasks(t.w, facts(), t.deps, now);
+    expect(t.sent).toEqual([]);
+    gatePr = { ...gate, checks: "fail", failing: "Static" };
+    await wakeTasks(t.w, facts(), t.deps, now);
+    expect(t.sent).toHaveLength(1);
+    expect(t.sent[0]).toContain("Static");
+  });
+});
+
 describe("wakeTasks: failing checks", () => {
   it("wakes the task once per head with the trimmed log, and tells the orchestrator once", async () => {
     const t = setup();

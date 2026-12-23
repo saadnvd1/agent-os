@@ -11,7 +11,7 @@ import type { ProjectTier } from "@/lib/project-tier/types";
 
 const DETAIL: Record<ProjectTier, string> = {
   production: "CI, the independent review and scope must pass before a merge.",
-  fast: "A task's PR merges as soon as it opens: no CI wait, no review.",
+  fast: "A task's PR merges as soon as it opens, or once the quick checks its project names pass: no full CI wait, no review.",
 };
 
 export function ProjectTierField({

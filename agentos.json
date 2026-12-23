@@ -13,6 +13,9 @@
     "health": "/api/health"
   },
   "test": "scripts/check --changed",
+  "fast": {
+    "waitFor": ["Static"]
+  },
   "browse": {
     "port": "PORT",
     "viewports": ["1440x900", "390x844"],

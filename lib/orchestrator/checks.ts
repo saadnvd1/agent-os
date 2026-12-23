@@ -8,8 +8,9 @@ import { db } from "../db";
 import { notifyStatusChanged } from "../status/hub";
 import { markAllStatusDirty, markStatusDirty } from "../status/dirty";
 
-// ci: when the check count on a commit last changed, for settling.
-export type CheckKind = "review" | "ci";
+// ci: when the check count on a commit last changed, for settling. fast-wait:
+// when a fast merge began waiting for a commit's checks.
+export type CheckKind = "review" | "ci" | "fast-wait";
 // running: under way. pass / block: done. error: the check itself failed.
 export type CheckStatus = "running" | "pass" | "block" | "error";
 

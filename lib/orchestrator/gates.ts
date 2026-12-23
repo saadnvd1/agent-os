@@ -24,6 +24,8 @@ export interface GateOutcome {
   gate: GateName;
   state: "pass" | "wait" | "fail" | "escalate";
   reason?: string;
+  // What a pass rested on, for the merge's record (fast-checks.ts).
+  note?: string;
 }
 
 export interface GateInput {
@@ -52,6 +54,8 @@ export interface GateInput {
   // a label saying it's blocked holds it.
   prDraft?: string | null;
   prBlocked?: string | null;
+  // A fast project's named checks, in place of the whole-of-CI gate.
+  fastCi?: GateOutcome;
 }
 
 const short = (sha: string) => sha.slice(0, 7);
@@ -156,8 +160,8 @@ export function checkGate(
   return { gate, state: "pass" };
 }
 
-// `fast`: the fast lane keeps Saad's hold, the rules on the diff and the PR
-// body's attribution; no CI or review.
+// `fast`: the fast lane keeps Saad's hold, the rules on the diff, the PR
+// body's attribution and the checks its project names; no full CI or review.
 export function evaluateGates(
   i: GateInput,
   opts: { fast?: boolean } = {}
@@ -188,9 +192,10 @@ export function evaluateGates(
   const codeReview: GateOutcome = i.codeReview.refusal
     ? { gate: "code-review", state: "fail", reason: i.codeReview.refusal }
     : { gate: "code-review", state: "pass" };
-  if (opts.fast) return [codeReview, blocked, scope];
+  if (opts.fast)
+    return [...(i.fastCi ? [i.fastCi] : []), codeReview, blocked, scope];
   return [
-    ciGate(i),
+    i.fastCi ?? ciGate(i),
     checkGate("review", i.review, i.sha),
     codeReview,
     blocked,

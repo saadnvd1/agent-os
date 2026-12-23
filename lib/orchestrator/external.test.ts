@@ -219,6 +219,56 @@ const passing = async (run: ClaudeRun) => {
 };
 passing.runs = [] as ClaudeRun[];
 
+describe("sign_off on an external PR in a fast project that names a check", () => {
+  const run = (name: string, conclusion: string | null) => ({
+    __typename: "CheckRun",
+    name,
+    status: conclusion ? "COMPLETED" : "IN_PROGRESS",
+    conclusion: conclusion ?? "",
+  });
+  function fast(staticRun: string | null) {
+    const t = setup();
+    fs.writeFileSync(
+      path.join(t.repo, "agentos.json"),
+      JSON.stringify({ fast: { waitFor: ["Static"] } })
+    );
+    db.prepare(`UPDATE projects SET tier = 'fast' WHERE id = ?`).run(
+      t.projectId
+    );
+    pr = {
+      ...pr!,
+      statusCheckRollup: [run("Static", staticRun), run("Test", null)],
+    };
+    return t;
+  }
+  const signOff = (w: string) => runTool(w, "sign_off", { task: "#50" });
+
+  it("still needs a review, then merges without waiting for the rest of CI", async () => {
+    const t = fast("SUCCESS");
+    await expect(signOff(t.w)).rejects.toThrow(/review: not yet/);
+    await reviewTarget(t.w, "#50", { wait: true, claude: passing });
+    await expect(signOff(t.w)).resolves.toMatch(/Static.* passed/);
+    expect(merges).toHaveLength(1);
+  });
+
+  it("refuses a failed named check", async () => {
+    const t = fast("FAILURE");
+    await reviewTarget(t.w, "#50", { wait: true, claude: passing });
+    await expect(signOff(t.w)).rejects.toThrow(/Static.*failed/);
+    expect(merges).toEqual([]);
+  });
+
+  it("goes back to the whole of CI once the limit has passed", async () => {
+    const t = fast(null);
+    await reviewTarget(t.w, "#50", { wait: true, claude: passing });
+    await expect(signOff(t.w)).rejects.toThrow(/waiting for .*Static/);
+    db.prepare(
+      `UPDATE orchestrator_checks SET detail = '{"since":0}' WHERE kind = 'fast-wait'`
+    ).run();
+    await expect(signOff(t.w)).rejects.toThrow(/CI is still running/);
+  });
+});
+
 describe("sign_off on a PR no task owns", () => {
   it("runs the gates by #N and merges the judged head after a review", async () => {
     const t = setup();

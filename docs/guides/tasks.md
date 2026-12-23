@@ -25,6 +25,14 @@ exited. **Sign off & merge** merges the PR (refused while CI is failing
 or pending), then removes the session, worktree and branches. **Drop** closes
 the PR and removes everything. Agents never merge their own work.
 
+**Fast projects.** A project on the fast tier merges a task's PR when it
+opens, without the full CI run or a review. To catch small slips first, name its
+quick checks in `agentos.json` and the merge waits for just those:
+
+```json
+{ "fast": { "waitFor": ["Static"] } }
+```
+
 **Merging settings.** How a PR merges (sign-off, Done, Land and the
 orchestrator's external PRs alike) and what's cleaned up after it are set in
 **Settings → Merging** (or ⌘K → Merge settings) for every project,

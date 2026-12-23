@@ -156,6 +156,16 @@ it may do on its own, and the lines that always come back to you as asks.
   itself once a head passes; only the loop guard sending it to you disarms
   it). The flag is in the database, so it survives a restart; `disarm`
   takes it back.
+- **Fast projects:** a project on the fast tier has no full CI wait, review or
+  loop guard: AgentOS arms a task's PR when it opens and merges it. If
+  `agentos.json` names checks (`fast.waitFor`), it merges once those pass on
+  the exact head. While they run that is "not yet". A failure holds the merge:
+  the task's agent is woken with the failing step (a quick change, which has
+  none, gets the orchestrator one event with the error), and the next push is
+  judged afresh. A check that doesn't appear or finish within 10 minutes of
+  AgentOS first seeing the head stops holding it, and the merge says so. The
+  clock is in the database, so a restart doesn't reset it. `sign_off` with
+  `direct` true doesn't wait. CI that fails after a fast merge is one event.
 - **Automatic rebase:** when the base moves and GitHub says a task's PR now
   conflicts (read in the PR poll AgentOS already makes), `git merge-tree`
   checks it against the base. Clean, and with the task's agent idle and
@@ -185,7 +195,9 @@ it may do on its own, and the lines that always come back to you as asks.
   `owner/repo#N` or URL, as long as its repository is one of the workspace's
   projects; anything else is refused. The same gates apply, except that a
   draft waits and a "blocked", "do not merge" or "wip" label holds it (there's
-  no session to read). `sessions` also lists tmux
+  no session to read). In a fast project that names checks, those stand in for
+  the whole of CI (past the 10-minute limit, all of CI is required again); the
+  review is still needed. `sessions` also lists tmux
   sessions AgentOS didn't start that work in a workspace repository or a
   worktree of it, here or on another machine, with their branch's PR; `read`
   reads them, and nothing else acts on them.

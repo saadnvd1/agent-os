@@ -25,7 +25,13 @@ import { holdingEscalations } from "./gates";
 import { getOrchestrator } from "./home";
 import { isPaused } from "./pause";
 import { review } from "./review";
-import { judge, mergeJudged } from "./signoff";
+import { fastLaneSaid, judge, mergeJudged } from "./signoff";
+import { fastWaitFor, fastWaitOver, onlyNamed } from "./fast-checks";
+import { conditionKey, ciKey } from "./conditions";
+import { repoOf } from "./repo";
+import { checkMessageDetail, wakesAgent } from "./pr-wake";
+import { failedLog, repoOfPR } from "../tasks/pr-activity";
+import { prFor } from "../tasks/session";
 import { isFast } from "../project-tier/getProjectTier";
 import { workspaceTask } from "./targets";
 import { markStatusDirty } from "../status/dirty";
@@ -132,11 +138,11 @@ export function armTask(task: Session): void {
 async function armedNow(workspaceId: string, task: Session): Promise<string> {
   const verdict = await judge(workspaceId, task, { count: false });
   if (!verdict.ok)
-    return `Armed ${task.name} (fast project); not merged yet.\n${verdict.text}\nIt stays armed and merges once that is fixed.`;
+    return `Armed ${task.name} (fast project); not merged yet.\n${verdict.text}\nIt stays armed and merges ${verdict.wait ? "when that passes" : "once that is fixed"}.`;
   await merge(workspaceId, task, verdict, defaults);
   return stillArmed(workspaceId, task.id)
     ? `Armed ${task.name} (fast project); the merge was refused, see the event. It stays armed.`
-    : `Merged ${task.name} (fast project): PR #${verdict.pr} at ${short(verdict.sha)}, no CI wait or review.`;
+    : `Merged ${task.name} (fast project): PR #${verdict.pr} at ${short(verdict.sha)}: ${fastLaneSaid(verdict.note)}.`;
 }
 
 export function disarm(workspaceId: string, ref: string): string {
@@ -153,14 +159,24 @@ export function disarm(workspaceId: string, ref: string): string {
 // means the verdict can't have changed either.
 const looked = new Map<string, { fp: string; at: number }>();
 
+// A fast project's named checks settle while the rest of CI still runs, and
+// their time limit passes with nothing else moving.
+function fastFingerprint(task: Session, pr: TaskPR, now: number): string {
+  const names = fastWaitFor(task.project_id);
+  if (!names.length) return "";
+  return `${onlyNamed(pr, names).checks}:${fastWaitOver(task.id, pr.head ?? "", now)}`;
+}
+
 function fingerprint(
   workspaceId: string,
   task: Session,
   f: SessionFacts,
-  pr: TaskPR
+  pr: TaskPR,
+  now: number
 ): string {
   const head = pr.head ?? "";
   return [
+    fastFingerprint(task, pr, now),
     head,
     pr.checks,
     pr.mergeable,
@@ -190,6 +206,7 @@ export interface ArmedDeps {
   judge: typeof judge;
   merge: typeof mergeJudged;
   review: (workspaceId: string, taskId: string) => Promise<unknown>;
+  failedLog?: typeof failedLog;
 }
 
 const defaults: ArmedDeps = {
@@ -259,7 +276,7 @@ async function mergeOne(
     );
     return;
   }
-  const fp = fingerprint(workspaceId, task, f, pr);
+  const fp = fingerprint(workspaceId, task, f, pr, now);
   const last = looked.get(task.id);
   if (last?.fp === fp && now - last.at < ARMED_RECHECK_MS) return;
   looked.set(task.id, { fp, at: now });
@@ -282,7 +299,15 @@ async function mergeOne(
   if (counted.ok) return merge(workspaceId, task, counted, deps);
   const toOwner = holdingEscalations(task.id).length > 0;
   if (toOwner) setArmed(task.id, false);
-  else setPr(db, task.id, { merge_armed_seen: seen });
+  const check = toOwner
+    ? null
+    : await fastCheckFailed(workspaceId, task, counted, deps);
+  if (!toOwner) setPr(db, task.id, { merge_armed_seen: seen });
+  if (check === "woken") return;
+  if (check) {
+    markTold(workspaceId, check.key, task.id);
+    return event(workspaceId, task, check.text);
+  }
   event(
     workspaceId,
     task,
@@ -290,6 +315,40 @@ async function mergeOne(
       ? `task ${task.name}: armed merge stopped and disarmed, it went to ${owner()}.\n${counted.text}`
       : `task ${task.name}: armed, not merged yet; it stays armed and merges once this is fixed.\n${counted.text}`
   );
+}
+
+// A failed named check is told once. A task whose agent is woken for it
+// hears it there, and so does the orchestrator: "woken", nothing more to say.
+// Without one (a quick change), the event carries the error. Null: something
+// else is wrong too.
+async function fastCheckFailed(
+  workspaceId: string,
+  task: Session,
+  verdict: Extract<Awaited<ReturnType<typeof judge>>, { ok: false }>,
+  deps: ArmedDeps
+): Promise<"woken" | { key: string; text: string } | null> {
+  const names = fastWaitFor(task.project_id);
+  const failed = failures(verdict.text).split("\n");
+  if (!names.length || !failed.every((l) => l.startsWith("- ci failed")))
+    return null;
+  if (wakesAgent(workspaceId, task)) return "woken";
+  // Just read by judge, so this is the cached answer it judged.
+  const pr = await prFor(task);
+  if (!pr?.head) return null;
+  const named = onlyNamed(pr, names);
+  if (named.checks !== "fail") return null;
+  const repo = repoOfPR(named.url);
+  const log = repo
+    ? await (deps.failedLog ?? failedLog)(
+        repoOf(task),
+        repo,
+        named.failingUrl
+      ).catch(() => null)
+    : null;
+  return {
+    key: conditionKey(ciKey(named), task.id),
+    text: `task ${task.name}: armed, not merged: it stays armed and merges once this is fixed.\n${verdict.text}\nThe check failed${checkMessageDetail(named, log)}`,
+  };
 }
 
 async function merge(

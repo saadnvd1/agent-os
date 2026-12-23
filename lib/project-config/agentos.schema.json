@@ -385,6 +385,23 @@
       },
       "additionalProperties": false
     },
+    "fast": {
+      "type": "object",
+      "properties": {
+        "waitFor": {
+          "minItems": 1,
+          "maxItems": 10,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[^\\p{Cc}\\u2028\\u2029<>`]+$"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
     "notion": {
       "type": "object",
       "properties": {
