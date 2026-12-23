@@ -58,8 +58,10 @@ export const ENV_CLASSES: readonly EnvClass[] = [
     label: "Unquoted variable not word-split (zsh)",
     scope: "shell",
     // The "command" it looked for has spaces: a string variable used as a command.
+    // The shell names itself first (`zsh:1:`, `(eval):13:`); text without that
+    // is source or a log being printed.
     match: [
-      /command not found: \S+(?: +\S+)+\s*$/,
+      /^[^\s"'`]+: command not found: \S+(?: +\S+)+\s*$/,
       /^(?:\S+: )?(?:line \d+: )?[^\s:]+(?: +[^\s:]+)+: (?:command )?not found/,
     ],
     fix: 'zsh doesn\'t split an unquoted variable into words, so `$B` with `B="python3 box.py"` runs one command named `python3 box.py`. Use an array (`B=(python3 box.py)`, then `"${B[@]}"`) or a function, not a string variable.',
@@ -69,7 +71,7 @@ export const ENV_CLASSES: readonly EnvClass[] = [
     label: "python not found",
     scope: "shell",
     match: [
-      /command not found: (?:\S*\/)?python3?\s*$/,
+      /^[^\s"'`]+: command not found: (?:\S*\/)?python3?\s*$/,
       /^(?:\S+: )?(?:line \d+: )?(?:\S*\/)?python3?: (?:command )?not found/,
     ],
     fix: "There is no bare `python` here: call `python3`, or better `uv run` in the repo.",

@@ -103,6 +103,11 @@ const positives: [string, ToolResult, string][] = [
   ],
   [
     "shell-var-not-split",
+    bash('C="ls -la"; $C', "(eval):13: command not found: ls -la"),
+    "not found",
+  ],
+  [
+    "shell-var-not-split",
     bash('C="ls -la"; $C', "zsh: command not found: ls -la"),
     "not found",
   ],
@@ -250,6 +255,19 @@ describe("what is not a failure", () => {
       bash(
         "npm run dev",
         " ⚠ Port 3000 is in use, using available port 3001 instead.",
+        "done"
+      ),
+    ],
+    [
+      "printing the command-not-found patterns or a test of them",
+      bash(
+        "git fetch -q; sed -n 50,75p lib/health/env/classes.ts",
+        [
+          ...ENV_CLASSES.filter((c) =>
+            ["shell-var-not-split", "python-not-found"].includes(c.id)
+          ).flatMap((c) => c.match.map((m) => `      ${m},`)),
+          '      "zsh: command not found: python3 box.py"',
+        ].join("\n"),
         "done"
       ),
     ],
