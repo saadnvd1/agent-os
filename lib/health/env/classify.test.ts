@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ENV_CLASSES } from "./classes";
 import { classifyToolResult, type ToolResult } from "./classify";
@@ -259,15 +261,18 @@ describe("what is not a failure", () => {
       ),
     ],
     [
-      "printing the command-not-found patterns or a test of them",
+      "printing the whole class table after a command that isn't a reader",
       bash(
-        "git fetch -q; sed -n 50,75p lib/health/env/classes.ts",
-        [
-          ...ENV_CLASSES.filter((c) =>
-            ["shell-var-not-split", "python-not-found"].includes(c.id)
-          ).flatMap((c) => c.match.map((m) => `      ${m},`)),
-          '      "zsh: command not found: python3 box.py"',
-        ].join("\n"),
+        "git fetch -q; git show origin/main:lib/health/env/classes.ts",
+        readFileSync(join(__dirname, "classes.ts"), "utf8"),
+        "done"
+      ),
+    ],
+    [
+      "printing a quoted fixture of a shell error",
+      bash(
+        "git fetch -q; sed -n 90,110p lib/health/env/classify.test.ts",
+        '      "zsh: command not found: python3 box.py"',
         "done"
       ),
     ],
