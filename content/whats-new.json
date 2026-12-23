@@ -2279,6 +2279,14 @@
       "area": "AgentOS",
       "text": "Removed the sidebar credit links and the board and stacks features, which no longer had a service behind them.",
       "url": "https://github.com/saadnvd1/agent-os/pull/652"
+    },
+    {
+      "id": 658,
+      "date": "2026-12-22",
+      "kind": "improved",
+      "area": "Chat",
+      "text": "An orchestrator that has been idle for a while now starts a fresh, smaller conversation, which uses less of your limit.",
+      "url": "https://github.com/saadnvd1/agent-os/pull/658"
     }
   ]
 }
