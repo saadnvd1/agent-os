@@ -5,6 +5,7 @@ import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { imageType, imageUrl } from "@/lib/artifacts/image-paths";
 import { incrementalMarkdown } from "@/lib/chat/markdown-incremental";
+import { Blockquote } from "./Blockquote";
 import { CodeBlock } from "./Code";
 import { ImageThumb } from "./ImageThumb";
 
@@ -76,6 +77,7 @@ const components: Components = {
       </>
     );
   },
+  blockquote: Blockquote,
   table({ children }) {
     return (
       <div className="overflow-x-auto">
