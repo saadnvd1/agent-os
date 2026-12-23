@@ -127,7 +127,13 @@ schedules) compact first on their own, only between turns, and the chat
 shows one quiet line with the context before and after. An orchestrator
 isn't compacted (a summary would lose the fence around what it read from
 tasks and CI): it starts a fresh conversation from its brief and the current
-state at its fresh-start threshold, or earlier once idle past its cache.
+state at its fresh-start threshold (200k by default). One idle past its
+cache starts over sooner, before reading the next message, if it holds more
+than 120k (Settings → Context → Fresh starts → Idle orchestrators), whatever
+woke it: you, an event, a schedule or another session. It won't do so again
+until the new conversation has grown by a quarter of that size. **Skip once**
+sends into the old conversation. With the setting off, an idle orchestrator
+starts over only past the between-turns size.
 While a chat compacts (any trigger, Claude, Pi or Codex) it is shown as
 compacting, not just working: a pulsing blue dot and a "Compacting" chip in
 the sidebar, and "Compacting context… 182k tokens" above the composer. The

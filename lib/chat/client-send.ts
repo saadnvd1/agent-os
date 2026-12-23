@@ -11,6 +11,7 @@ export function clientSend(msg: unknown): {
   images?: ChatImage[];
   files?: ChatFile[];
   compact?: CompactFirst;
+  asIs?: true;
   id?: string;
 } {
   const m = (msg ?? {}) as {
@@ -25,6 +26,7 @@ export function clientSend(msg: unknown): {
     images: Array.isArray(m.images) ? (m.images as ChatImage[]) : undefined,
     files: resolveFiles(m.files),
     ...(m.compact === true && { compact: "yes" as const }),
+    ...(m.compact === false && { asIs: true as const }),
     ...(isClientId(m.clientId) && { id: m.clientId }),
   };
 }

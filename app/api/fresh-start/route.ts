@@ -18,6 +18,7 @@ export async function PUT(request: NextRequest) {
     const body = await request.json();
     setRefreshSettings({
       orchestratorTokens: body.orchestratorTokens,
+      idleOrchestratorTokens: body.idleOrchestratorTokens,
       taskTokens: body.taskTokens,
       // Its name before it also set the agents' own auto-compact.
       compactTokens: body.compactTokens ?? body.staleCompactTokens,

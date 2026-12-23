@@ -47,6 +47,8 @@ export type WorkerCommand =
       queue?: boolean;
       // Compact a stale conversation before this goes in (lib/chat/stale).
       compact?: CompactFirst;
+      // The reader picked "Skip once": no idle fresh start either.
+      asIs?: true;
     }
   // A queued message goes next: the running turn stops for it.
   // `during`: the user message whose turn the reader saw running; only that

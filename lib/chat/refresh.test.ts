@@ -30,6 +30,7 @@ describe("fresh-start settings", () => {
   it("are on at 200k for orchestrators and off for tasks by default", async () => {
     expect(refreshSettings()).toEqual({
       orchestratorTokens: 200_000,
+      idleOrchestratorTokens: 120_000,
       taskTokens: 0,
       compactTokens: 150_000,
       autoCompactTokens: 300_000,
@@ -81,6 +82,7 @@ describe("fresh-start settings", () => {
 describe("the mid-turn window by role", () => {
   const s = {
     orchestratorTokens: 200_000,
+    idleOrchestratorTokens: 120_000,
     taskTokens: 0,
     compactTokens: 150_000,
     autoCompactTokens: 300_000,

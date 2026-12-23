@@ -166,6 +166,9 @@ export interface ChatContext {
   // The prompt-cache lifetime the conversation writes with (lib/chat/stale),
   // once a turn has said.
   cacheTtlMs?: number;
+  // What the conversation's first measure read, about what its brief costs
+  // (lib/chat/stale idleRefreshDue).
+  baseTokens?: number;
 }
 
 // Running totals the agent reports at the end of each turn.

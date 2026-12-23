@@ -430,6 +430,8 @@ export async function sendChat(
     queue?: boolean;
     // Compact a stale chat first (lib/chat/stale).
     compact?: CompactFirst;
+    // "Skip once": goes into the conversation it was typed to.
+    asIs?: true;
     // The client's own id for it, so a resend after a reconnect is a no-op.
     id?: string;
   } & SentBy
@@ -470,6 +472,7 @@ export async function sendChat(
     ...sentBy(input),
     queue: input.queue,
     compact: input.compact,
+    asIs: input.asIs,
   });
 }
 

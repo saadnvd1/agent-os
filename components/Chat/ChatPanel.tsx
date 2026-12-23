@@ -799,7 +799,8 @@ export function ChatPanel({
             send(
               body,
               images.length ? images : undefined,
-              compact,
+              // False: the reader skipped it for this one.
+              compact || (asIs ? false : undefined),
               files.length ? files : undefined
             );
             if (replyTo) {

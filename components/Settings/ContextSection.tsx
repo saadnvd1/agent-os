@@ -27,6 +27,11 @@ const FRESH: Row[] = [
     help: "Start fresh past this size, at the next turn. Its brief, rules and the workspace's state carry over.",
   },
   {
+    key: "idleOrchestratorTokens",
+    label: "Idle orchestrators",
+    help: "After sitting idle long enough to lose its prompt cache (usually an hour), start fresh past this smaller size before reading the next message.",
+  },
+  {
     key: "taskTokens",
     label: "Tasks",
     help: "A task keeps only its brief and its branch.",
