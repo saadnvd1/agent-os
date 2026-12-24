@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
+import fs from "fs";
 import os from "os";
+import path from "path";
+import { db } from "@/lib/db";
+import { tempDir } from "@/lib/test-temp";
 import { createWorkspace, updateWorkspace } from "@/lib/workspaces";
 import { guardHook } from "@/lib/chat/drivers/claude-approvals";
 import { ensureOrchestrator } from "./home";
@@ -75,6 +79,26 @@ describe("Orchestrator full access", () => {
       expect(r, command).toMatchObject({
         warning: expect.stringMatching(/^Warning:/),
       });
+    }
+  });
+
+  it("never refuses a command because git can't be read in some worktree", async () => {
+    // git can't run in a file, so reading its hooks folder there throws.
+    const unreadable = path.join(tempDir("aos-fa-"), "not-a-dir");
+    fs.writeFileSync(unreadable, "");
+    const { o } = orchestrator();
+    const off = orchestrator(false).o;
+    const setWorktree = db.prepare(
+      `UPDATE sessions SET worktree_path = ? WHERE id = ?`
+    );
+    setWorktree.run(unreadable, o.id);
+    try {
+      expect(await guard(o)("Bash", { command: "ls" })).toBeNull();
+      await expect(guard(off)("Bash", { command: "ls" })).rejects.toThrow(
+        /couldn't read git's hooks folder/
+      );
+    } finally {
+      setWorktree.run(null, o.id);
     }
   });
 

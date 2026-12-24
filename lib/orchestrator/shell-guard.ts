@@ -501,7 +501,7 @@ const STOP_MSG = `Refused: never stop or restart AgentOS or its tmux; that ends 
 
 async function stopRefusal(
   inv: Invocation,
-  ctx: ShellContext
+  ctx: Pick<ShellContext, "protectedPids">
 ): Promise<string | null> {
   const { name, args } = inv;
   if (name === "tmux" && args.some((a) => /^kill/.test(a))) return STOP_MSG;
@@ -626,7 +626,7 @@ export async function shellRefusal(
 // included. A warning, never a refusal; null for anything else.
 export async function shellWarning(
   command: unknown,
-  ctx: ShellContext
+  ctx: Pick<ShellContext, "protectedPids">
 ): Promise<string | null> {
   if (typeof command !== "string") return null;
   const parsed = parseShell(command);
