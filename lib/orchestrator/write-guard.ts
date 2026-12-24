@@ -401,7 +401,7 @@ export async function orchestratorToolRefusal(
   const full = orchestratorFullAccess(session);
   if (tool === "Bash")
     return full
-      ? commandWarning(session, input.command)
+      ? commandWarning(input.command)
       : commandRefusal(session, input.command);
   const arg = WRITE_TOOLS[tool];
   if (!arg) return null;
@@ -411,15 +411,11 @@ export async function orchestratorToolRefusal(
   return writeRefusal(filePath, await orchestratorWriteBounds(session));
 }
 
-// With full access: only a warning for stopping AgentOS or its tmux.
-async function commandWarning(
-  session: Session,
-  command: unknown
-): Promise<ToolGuardResult> {
-  const warning = await shellWarning(
-    command,
-    shellContext(session, await orchestratorWriteBounds(session))
-  );
+// With full access: only a warning for stopping AgentOS or its tmux. It never
+// reads the write bounds: that runs git in every project and worktree, and one
+// read timing out under load would refuse a command nothing here refuses.
+async function commandWarning(command: unknown): Promise<ToolGuardResult> {
+  const warning = await shellWarning(command, { protectedPids });
   return warning ? { warning } : null;
 }
 
