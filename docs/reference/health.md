@@ -8,7 +8,7 @@ Problems are caught by the system, not found by accident. Two parts:
 | ------------- | -------------------------------------------------------------------------------------------------- |
 | load-red      | the machine's load gate has been red 10+ minutes                                                   |
 | queue-held    | a queued task has been held 60+ minutes                                                            |
-| bg-quiet      | a live background job has printed nothing for 20+ minutes                                          |
+| bg-quiet      | a live background job has printed nothing for 45+ minutes                                          |
 | bg-spin       | a background job's shell has held 80%+ of a core for 4+ minutes with no new output: stopped by PID |
 | port-wait     | a session's shell loop has waited 10+ minutes on a port someone else holds: the agent is told      |
 | restarts      | more than 2 server boots in an hour                                                                |
@@ -21,7 +21,7 @@ All thresholds are in Settings → Health → Thresholds (`health.*` settings).
 
 **Watchers** (`lib/health/watchers.ts`) judge a trip. Each wake is one tool-less call on the `watch` model role (Sonnet by default) with the anomaly, a bounded evidence pack, and the notes for its area; it may ask for one probe from a short local menu. The verdict (real or not, cause, suggested action, whether only you can clear it) is stored on the row. A usage brake skips wakes when the account's window is nearly spent; the row is then kept as "unjudged".
 
-**Where you hear.** One line in the orchestrator chat (machine-wide anomalies go to every orchestrator). A phone push only when the verdict says only you can clear it, once per anomaly and at most 5 a day. The sidebar dot shows while anything is open.
+**Where you hear.** One line in the orchestrator chat (the one of the workspace it happened in, also when the job is the orchestrator's own; machine-wide anomalies go to every orchestrator). A phone push only when the verdict says only you can clear it, once per anomaly and at most 5 a day. The sidebar dot shows while anything is open.
 
 **Report only, except one.** Nothing is paused, stopped or restarted automatically, apart from `bg-spin`: a background job whose shell spins (a wait loop that can never exit) is stopped, because it can only burn a core. `lib/health/spin.ts` decides from the CPU of shells in the job's process tree, so a silent heavy build (its CPU is in node or cc, not the shell) or a job that keeps printing is never touched; a sleeping loop stays on `bg-quiet`. `lib/health/spin-tick.ts` stops exactly that job: SIGTERM, then SIGKILL for what is still the same process, to each PID of its own tree, never by pattern or group, and only when the job is a shell directly under the agent with no AgentOS, tmux or agent in it. Every kill is logged (`[health] bg-spin`), kept as a closed anomaly, sent to the task as its next prompt (with the brief's wait advice) and to its orchestrator as one event. Its thresholds are constants in `spin.ts`, not settings.
 

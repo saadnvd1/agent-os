@@ -86,8 +86,10 @@ export function runningBgTasks(now: number, minAgeMs: number): BgTask[] {
   if (!live.size) return [];
   const sessions = db
     .prepare(
-      `SELECT s.id, s.name, p.workspace_id FROM sessions s
-       LEFT JOIN projects p ON p.id = s.project_id
+      // An orchestrator has no project, only a workspace of its own.
+      `SELECT s.id, s.name,
+         COALESCE(p.workspace_id, s.workspace_id) AS workspace_id
+       FROM session_rows s LEFT JOIN projects p ON p.id = s.project_id
        WHERE s.archived_at IS NULL AND s.view = 'chat'`
     )
     .all() as { id: string; name: string; workspace_id: string | null }[];

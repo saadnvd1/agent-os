@@ -75,18 +75,18 @@ describe("bg-quiet", () => {
     workspaceId: "w",
     taskId: "t1",
     description: "xcodebuild test",
-    startedAt: NOW - 30 * MIN,
+    startedAt: NOW - 50 * MIN,
     outputAt: outputMin === null ? null : NOW - outputMin * MIN,
   });
-  it("trips on a job quiet for 20 minutes", () => {
-    expect(bgQuiet(facts({ bg: [job(19)] }), config())).toEqual([]);
-    const [t] = bgQuiet(facts({ bg: [job(21)] }), config());
+  it("trips on a job quiet for 45 minutes", () => {
+    expect(bgQuiet(facts({ bg: [job(44)] }), config())).toEqual([]);
+    const [t] = bgQuiet(facts({ bg: [job(46)] }), config());
     expect(t.subject).toBe("s1:t1");
-    expect(t.line).toContain("quiet 21m");
+    expect(t.line).toContain("quiet 46m");
   });
   it("counts from the start when it never printed, and says so", () => {
     const [t] = bgQuiet(facts({ bg: [job(null)] }), config());
-    expect(t.line).toContain("printed nothing in 30m");
+    expect(t.line).toContain("printed nothing in 50m");
     expect(t.detail.neverPrinted).toBe(true);
   });
 });

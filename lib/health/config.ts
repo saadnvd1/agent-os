@@ -7,7 +7,8 @@ import { getSetting, putSetting } from "../settings-store";
 export const HEALTH_DEFAULTS = {
   loadRedMinutes: 10,
   queueHeldMinutes: 60,
-  bgQuietMinutes: 20,
+  // Most quiet jobs are waits on a test run or a build that end within this.
+  bgQuietMinutes: 45,
   portWaitMinutes: 10,
   pieceDupOverlap: 0.4,
   restartsMax: 2,
