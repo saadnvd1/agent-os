@@ -1,6 +1,7 @@
 import fs from "fs";
 import { db } from "@/lib/db";
 import { parsePorts } from "./allocatePorts";
+import { reservedPorts } from "./reservations";
 import type {
   DevServerPortRow,
   Holder,
@@ -13,7 +14,9 @@ const inside = (cwd: string, dir: string) =>
   cwd === dir || cwd.startsWith(dir.endsWith("/") ? dir : `${dir}/`);
 
 const holdsPort = (s: SessionPortRow, port: number) =>
-  s.devServerPort === port || Object.values(s.ports ?? {}).includes(port);
+  s.devServerPort === port ||
+  Object.values(s.ports ?? {}).includes(port) ||
+  !!s.reserved?.includes(port);
 
 const asSession = (
   s: SessionPortRow,
@@ -105,7 +108,8 @@ export function localPortRows(): {
        FROM sessions s LEFT JOIN projects p ON p.id = s.project_id
        WHERE (s.host_id IS NULL OR s.host_id = 'local')
          AND ((s.worktree_path IS NOT NULL AND s.archived_at IS NULL)
-              OR s.ports IS NOT NULL OR s.dev_server_port IS NOT NULL)`
+              OR s.ports IS NOT NULL OR s.dev_server_port IS NOT NULL
+              OR s.id IN (SELECT session_id FROM port_reservations))`
     )
     .all() as {
     id: string;
@@ -120,6 +124,7 @@ export function localPortRows(): {
       `SELECT id, name, pid, ports FROM dev_servers WHERE status IN ('running', 'starting')`
     )
     .all() as { id: string; name: string; pid: number | null; ports: string }[];
+  const reserved = reservedPorts();
   return {
     sessions: rows.map((r) => ({
       id: r.id,
@@ -128,6 +133,9 @@ export function localPortRows(): {
       worktree: r.worktree_path ? real(r.worktree_path) : null,
       ports: parsePorts(r.ports),
       devServerPort: r.dev_server_port,
+      reserved: reserved
+        .filter((x) => x.session_id === r.id)
+        .map((x) => x.port),
     })),
     devServers: servers.map((d) => {
       let ports: number[] = [];

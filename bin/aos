@@ -22,6 +22,10 @@ const usage = `aos: talk to other agent sessions in AgentOS
                                      free on this machine, who holds a taken one, and
                                      a free one in its place (exit 3 when it moved one
                                      or the port you named is someone else's)
+  aos port --new [--json]            one more port, a different one each call: for
+                                     running several servers at once (one each).
+                                     Prints just the number; held while something
+                                     listens, else for 5 minutes
   aos send <session> <message...>    message a session (name, old name, project/name,
                                      <workspace>/<name>, <workspace>/orchestrator, id or
                                      id prefix; "orchestrator" is yours); says delivered,
@@ -297,6 +301,17 @@ async function main() {
       return claimCmd(args);
     case "port": {
       needMe();
+      if (args.includes("--new")) {
+        if (args.some((a) => a !== "--new" && a !== "--json"))
+          fail("usage: aos port --new [--json]");
+        const got = await post("/api/bus/ports", { from: me, new: true });
+        if (!got.port)
+          fail("this AgentOS server is too old for aos port --new: update it");
+        console.log(
+          args.includes("--json") ? JSON.stringify(got) : String(got.port)
+        );
+        return;
+      }
       const { text, blocked } = await post("/api/bus/ports", {
         from: me,
         ...(args[0] && { target: args[0] }),

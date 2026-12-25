@@ -8,6 +8,11 @@ import { execFile } from "child_process";
 import { promisify } from "util";
 import { db } from "@/lib/db";
 import { windowsListeningPorts } from "@/lib/windows-ports";
+import {
+  dropReservations,
+  reservedPorts,
+  sweepReservations,
+} from "./reservations";
 
 const execFileAsync = promisify(execFile);
 
@@ -57,7 +62,7 @@ export function sessionPorts(sessionId: string): Record<string, number> | null {
   return parsePorts(row?.ports);
 }
 
-const tmuxAlive = (name: string) =>
+export const tmuxAlive = (name: string) =>
   execFileAsync("tmux", ["has-session", "-t", `=${name}`], {
     timeout: 5000,
   }).then(
@@ -69,13 +74,14 @@ const tmuxAlive = (name: string) =>
 // handed out. A done task's agent was stopped; an archived or merged one's
 // may still be running with these ports exported, so its slot is only taken
 // back once its tmux session is gone.
-async function reclaimEnded(
+export async function reclaimEnded(
   alive: (tmuxName: string) => Promise<boolean>
 ): Promise<void> {
   const rows = db
     .prepare(
       `SELECT id, tmux_name, task_status, host_id FROM session_rows
-       WHERE port_slot IS NOT NULL
+       WHERE (port_slot IS NOT NULL
+              OR id IN (SELECT session_id FROM port_reservations))
          AND (archived_at IS NOT NULL OR task_status IN ('done', 'merged'))`
     )
     .all() as {
@@ -92,8 +98,9 @@ async function reclaimEnded(
 }
 
 // Every port another session on this machine holds: its slot's ports, the
-// single port sessions from before slots were given, and the Dev Servers
-// panel's running servers. A linked machine's session is another network
+// single port sessions from before slots were given, the Dev Servers panel's
+// running servers, and every extra reservation (the asker's own too: a slot
+// or a moved port must not land on one). A linked machine's session is another network
 // namespace, so its ports never block ours. Slots stay counted across every
 // row: the unique index is on the slot alone.
 export function portsTaken(exceptId: string | null): Set<number> {
@@ -113,6 +120,7 @@ export function portsTaken(exceptId: string | null): Set<number> {
     if (r.dev_server_port) taken.add(r.dev_server_port);
   }
   for (const p of devServerPorts()) taken.add(p);
+  for (const r of reservedPorts()) taken.add(r.port);
   return taken;
 }
 
@@ -166,11 +174,19 @@ export async function allocatePorts(
     return { slot: held.port_slot, ports: existing };
 
   await reclaimEnded(alive);
+  await sweepReservations(inUse);
   const claim = db.transaction(
     (slot: number, ports: Record<string, number>) => {
-      if (slotsTaken().has(slot)) return false;
+      // A parallel first call for this session may have claimed already.
+      const own = db
+        .prepare(`SELECT port_slot, ports FROM sessions WHERE id = ?`)
+        .get(sessionId) as typeof held;
+      const claimed = parsePorts(own?.ports);
+      if (own?.port_slot != null && claimed)
+        return { slot: own.port_slot, ports: claimed };
+      if (slotsTaken().has(slot)) return null;
       const taken = portsTaken(sessionId);
-      if (Object.values(ports).some((p) => taken.has(p))) return false;
+      if (Object.values(ports).some((p) => taken.has(p))) return null;
       db.prepare(
         `UPDATE sessions SET port_slot = ?, ports = ?, dev_server_port = ? WHERE id = ?`
       ).run(
@@ -179,7 +195,7 @@ export async function allocatePorts(
         Object.values(ports)[0] ?? null,
         sessionId
       );
-      return true;
+      return { slot, ports };
     }
   );
 
@@ -194,7 +210,8 @@ export async function allocatePorts(
     if (busy.some(Boolean)) continue;
     try {
       // .immediate: the write lock is taken before the recheck reads.
-      if (claim.immediate(slot, ports)) return { slot, ports };
+      const got = claim.immediate(slot, ports);
+      if (got) return got;
     } catch (error) {
       if (!/UNIQUE constraint/.test(String(error))) throw error;
     }
@@ -208,6 +225,7 @@ export function releasePorts(sessionId: string): void {
   db.prepare(
     `UPDATE sessions SET port_slot = NULL, ports = NULL, dev_server_port = NULL WHERE id = ?`
   ).run(sessionId);
+  dropReservations(sessionId);
 }
 
 // The name the session routes call.

@@ -43,6 +43,7 @@ export interface SessionPortRow {
   project: string | null;
   worktree: string | null;
   ports: Record<string, number> | null;
+  reserved?: number[];
   devServerPort: number | null;
 }
 

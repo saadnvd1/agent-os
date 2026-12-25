@@ -11,5 +11,6 @@ export {
 export { listListeners, resetListenersCache } from "./listListeners";
 export { describeHolder, judgePort, localPortRows, whoHolds } from "./whoHolds";
 export { reassignPort } from "./reassignPort";
+export { reservePort } from "./reservePort";
 export { findHardcodedPorts, hardcodedNote } from "./findHardcodedPorts";
 export type * from "./types";
