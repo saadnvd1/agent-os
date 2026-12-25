@@ -1653,6 +1653,7 @@ describe("ChatHost retiring after a deploy", () => {
     conversation.events.push({ type: "item", item: task });
     conversation.events.push({ type: "suggestion", text: "next" });
     await tick();
+    expect(host.hasBackgroundWork).toBe(true);
     await host.handle({ type: "retire" });
     expect(conversation.close).not.toHaveBeenCalled();
     // A message isn't held back for as long as the shell runs.
@@ -1671,6 +1672,7 @@ describe("ChatHost retiring after a deploy", () => {
       item: { ...task, status: "completed" },
     });
     await tick();
+    expect(host.hasBackgroundWork).toBe(false);
     // Its notice is the agent's next turn: that runs here first.
     expect(conversation.close).not.toHaveBeenCalled();
     conversation.events.push({ type: "turn_start" });
