@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 
 const ensure = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/ports/ensurePorts", () => ({ ensurePorts: ensure }));
+const reserve = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/ports/reservePort", () => ({ reservePort: reserve }));
 
 const { POST } = await import("./route");
 
@@ -32,6 +34,16 @@ describe("POST /api/bus/ports (aos port)", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ text: "PORT=3101 is free." });
     expect(ensure).toHaveBeenCalledWith("s1", "PORT");
+  });
+
+  it("reserves an extra port for new, and refuses it with a target", async () => {
+    reserve.mockResolvedValueOnce(3301);
+    const res = await call({ from: "s1", new: true });
+    expect(await res.json()).toEqual({ port: 3301, expiresInSeconds: 300 });
+    expect(reserve).toHaveBeenCalledWith("s1", { PORT: 3100 });
+    expect((await call({ from: "s1", new: true, target: "PORT" })).status).toBe(
+      400
+    );
   });
 
   it("is 404 for an unknown session and 409 for anything else it refuses", async () => {

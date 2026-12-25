@@ -49,6 +49,15 @@ describe("allocatePorts", () => {
     expect(await allocatePorts(id, bases, free, gone)).toEqual(first);
   });
 
+  it("gives parallel first calls for one session one slot", async () => {
+    const id = session();
+    const got = await Promise.all(
+      Array.from({ length: 5 }, () => allocatePorts(id, bases, free, gone))
+    );
+    for (const g of got) expect(g).toEqual(got[0]);
+    expect(sessionPorts(id)).toEqual(got[0].ports);
+  });
+
   it("never gives two parallel sessions one slot or one port", async () => {
     const ids = Array.from({ length: 12 }, () => session());
     const got = await Promise.all(

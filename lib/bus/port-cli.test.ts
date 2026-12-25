@@ -73,6 +73,24 @@ describe("aos port", () => {
     ]);
   });
 
+  it("prints just the number for --new, or the reply with --json", async () => {
+    const reply = { port: 3301, expiresInSeconds: 300 };
+    const r = await aos(["port", "--new"], "me-1", reply);
+    expect(r.out.trim()).toBe("3301");
+    expect(r.seen).toEqual(['POST /api/bus/ports {"from":"me-1","new":true}']);
+    const json = await aos(["port", "--new", "--json"], "me-1", reply);
+    expect(JSON.parse(json.out)).toEqual(reply);
+  });
+
+  it("refuses --new with a target, and says when the server can't do it", async () => {
+    const bad = await aos(["port", "--new", "3000"], "me-1");
+    expect(bad.code).toBe(1);
+    expect(bad.seen).toEqual([]);
+    const old = await aos(["port", "--new"], "me-1");
+    expect(old.code).toBe(1);
+    expect(old.err).toMatch(/too old/);
+  });
+
   it("runs only inside a session", async () => {
     const r = await aos(["port"], null);
     expect(r.code).toBe(1);

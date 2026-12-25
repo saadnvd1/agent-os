@@ -99,7 +99,14 @@ Before starting a server the agent runs **`aos port [NAME|PORT]`**: it says
 whether its ports are free, names who holds a taken one (a session, the panel,
 a Windows process under WSL 2, or a PID and folder outside AgentOS), moves the
 session's port to the next free one, and repeats the brief's lines with the new
-value (exit 3 when it moved one or the port named is someone else's). A
+value (exit 3 when it moved one or the port named is someone else's).
+
+A session's ports stay the same on every call. To run more than one server at
+once (parallel test runs), get one port per server with **`aos port --new`**:
+each call prints a different free port, reserved for the session (`--json` adds
+`expiresInSeconds`). A reservation is held while something listens on it,
+lapses after 5 minutes if nothing does, and is released when the session ends.
+A session holds at most 20. A
 `package.json` server script, `agentos.json` `dev` or Vite config that
 hardcodes a port (`-p 3000`, `--port=3000`, `PORT=3000`, `server.port`) gets a
 line in the brief with the command to run on the session's own port instead.

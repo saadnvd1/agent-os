@@ -22,7 +22,7 @@ export const ENV_CLASSES: readonly EnvClass[] = [
       /^Something is already running on port \d+/,
       /\bport is already allocated\b/,
     ],
-    fix: "A port this command needs is taken by another process on this machine. Don't wait for it and don't stop it: run `aos port <that port>` to see who holds it and get a free one, then start on that one (pass it with --port or PORT=). If you need that exact port, tell the orchestrator.",
+    fix: "A port this command needs is taken by another process on this machine. Don't wait for it and don't stop it: run `aos port <that port>` to see who holds it and get a free one, then start on that one (pass it with --port or PORT=). If you need that exact port, tell the orchestrator. Running more than one server at once, get one port per server with `aos port --new`.",
   },
   {
     id: "python-version",

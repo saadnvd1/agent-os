@@ -23,6 +23,18 @@ beforeEach(() => {
 });
 
 describe("reassignPort", () => {
+  it("keeps both of two parallel moves, and moves one name once", async () => {
+    const id = session();
+    await allocatePorts(id, { PORT: 3100, VITE: 5100 }, free, gone);
+    const [a, b, again] = await Promise.all([
+      reassignPort(id, "PORT", free, new Set()),
+      reassignPort(id, "VITE", free, new Set()),
+      reassignPort(id, "PORT", free, new Set()),
+    ]);
+    expect(again).toBe(a);
+    expect(sessionPorts(id)).toEqual({ PORT: a, VITE: b });
+  });
+
   it("moves the port to the next free one and keeps the slot", async () => {
     const id = session();
     await allocatePorts(id, { PORT: 3100, VITE: 5100 }, free, gone);

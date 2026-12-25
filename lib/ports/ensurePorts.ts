@@ -5,10 +5,11 @@ import {
   sessionConfig,
   sessionRunningBrief,
 } from "@/lib/project-config/session";
-import { allocatePorts, sessionPorts } from "./allocatePorts";
+import { allocatePorts, isPortInUse, sessionPorts } from "./allocatePorts";
 import { findHardcodedPorts, hardcodedNote } from "./findHardcodedPorts";
 import { listListeners } from "./listListeners";
 import { reassignPort } from "./reassignPort";
+import { sweepReservations } from "./reservations";
 import type { PortCheck } from "./types";
 import { describeHolder, judgePort, localPortRows } from "./whoHolds";
 
@@ -79,6 +80,7 @@ export async function ensurePorts(
     const { config } = sessionConfig(sessionId);
     ports = (await deps.allocate(sessionId, portBases(config))).ports;
   }
+  await sweepReservations(isPortInUse);
   const names = Object.keys(ports);
   const lines: string[] = [];
   const checks: PortCheck[] = [];
@@ -94,7 +96,8 @@ export async function ensurePorts(
       checks.push(foreign);
       lines.push(say(foreign));
       if (foreign.free === false && !foreign.mine) blocked = true;
-      mineToCheck = names.slice(0, 1);
+      // Asking about an extra port of one's own isn't about the named ones.
+      mineToCheck = foreign.mine ? [] : names.slice(0, 1);
     } else
       throw new Error(
         `No port named ${target}: yours are ${names.map((n) => `${n}=${ports![n]}`).join(", ")}`

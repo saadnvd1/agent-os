@@ -127,7 +127,8 @@ Once linked:
   gives it a port slot from its own sessions and listeners, so the same slot on
   two machines never collides, and a linked machine's sessions never block a
   port here. A task that finds its port taken runs `aos port`, which names the
-  holder on that machine and gives it a free one; that machine's health
+  holder on that machine and gives it a free one (`aos port --new` gives one
+  more, for running several servers at once); that machine's health
   watcher tells an agent that waits on a port someone else holds.
 - **An orchestrator's task moves too**, by the orchestrator's `move` tool (`task`,
   `machine`; `here` brings it back) or the Move button. Its state is re-keyed to
