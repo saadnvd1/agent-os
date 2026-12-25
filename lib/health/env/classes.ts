@@ -91,6 +91,7 @@ export const ENV_CLASSES: readonly EnvClass[] = [
     id: "local-permission",
     label: "Local permission denied",
     scope: "shell",
+    failedOnly: true,
     // A quoted phrase is source code (`error: "Permission denied"`), not an error.
     match: [
       /(?<!["'`])Permission denied/,
@@ -148,4 +149,4 @@ export const SHELL_TOOLS = new Set([
 // Commands that show text somebody else wrote: an error in their output is
 // in the data, not something this run hit.
 export const READERS =
-  /^(?:grep|egrep|rg|ag|cat|head|tail|less|more|ls|wc|sed\s+-n|awk|jq|sqlite3|journalctl|echo|printf|aos\s+(?:history|inbox)|sm\s+logs|gh\s+run\s+view|git\s+(?:log|show|diff|grep))\b/;
+  /^(?:grep|egrep|rg|ag|cat|head|tail|less|more|ls|wc|sed\s+-n|awk|jq|cut|sort|uniq|tr|sqlite3|journalctl|echo|printf|aos\s+(?:history|inbox)|sm\s+logs|gh\s+run\s+view|gh\s+api\b.*\/logs|git\s+(?:log|show|diff|grep))\b/;
