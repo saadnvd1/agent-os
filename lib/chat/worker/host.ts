@@ -1159,6 +1159,11 @@ export class ChatHost {
     return this.retiring && this.runningTasks.size === 0;
   }
 
+  // Subagents and commands still running in the agent (./idle).
+  get hasBackgroundWork(): boolean {
+    return this.runningTasks.size > 0;
+  }
+
   onClose: () => void = () => {};
 
   close(): void {

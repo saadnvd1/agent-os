@@ -15,11 +15,10 @@ import {
   PROTOCOL_VERSION,
   socketPath,
 } from "./protocol";
+import { idleExit } from "./idle";
 import { buildId } from "../../build";
 import type { WorkerCommand, WorkerEvent } from "./protocol";
 import type { Session } from "../../db";
-
-const IDLE_EXIT_MS = 30 * 60 * 1000;
 
 const sessionId = process.argv[2];
 if (!sessionId) {
@@ -61,22 +60,19 @@ async function main(sessionId: string) {
 
   const extras = await (await import("./extras")).roleExtras(session);
 
-  let idleTimer: NodeJS.Timeout | undefined;
+  // Unset while the host is being built, which can already emit.
+  let idle: ReturnType<typeof idleExit> | undefined = undefined;
   const host = new ChatHost(
     session,
     (e) => {
       emit(e);
-      if (e.type === "state") armIdle();
+      idle?.onEvent(e);
     },
     extras,
     !!removedFrom
   );
-  function armIdle() {
-    clearTimeout(idleTimer);
-    if (host.state === "idle")
-      idleTimer = setTimeout(() => host.close(), IDLE_EXIT_MS);
-  }
-  armIdle();
+  idle = idleExit(host);
+  idle.arm();
 
   const sock = socketPath(sessionId);
   fs.rmSync(sock, { force: true });
