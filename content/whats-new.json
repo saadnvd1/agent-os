@@ -2295,6 +2295,14 @@
       "area": "Chat",
       "text": "Quotes in agent messages can now be copied with one tap.",
       "url": "https://github.com/saadnvd1/agent-os/pull/663"
+    },
+    {
+      "id": 666,
+      "date": "2026-12-25",
+      "kind": "improved",
+      "area": "AgentOS",
+      "text": "Agents can now get a separate port for each server when running several at once.",
+      "url": "https://github.com/saadnvd1/agent-os/pull/666"
     }
   ]
 }
