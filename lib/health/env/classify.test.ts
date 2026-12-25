@@ -311,6 +311,28 @@ describe("what is not a failure", () => {
         "  errno: -13,\n  code: 'EACCES',\n  syscall: 'mkdir',\n  path: '/data/demo/screens'"
       ),
     ],
+    [
+      "a CI runner's error in a log, read in a loop that failed",
+      bash(
+        "for r in 1 2; do gh run view $r --log-failed | cut -f3-; done",
+        "44:14:50:28.7259675Z Unexpected error attempting to determine if executable file exists '/mnt/c/WINDOWS/system32/git': Error: EACCES: permission denied, stat '/mnt/c/WINDOWS/system32/git'"
+      ),
+    ],
+    [
+      "a CI log fetched from the API and cut down",
+      bash(
+        "gh api repos/o/r/actions/jobs/1/logs | grep -i denied | cut -c1-200",
+        "Error: EACCES: permission denied, stat '/mnt/c/x'"
+      ),
+    ],
+    [
+      "a permission phrase printed by a command that succeeded",
+      bash(
+        "T=$(ls -d /tmp/x); node show.js $T/old.output",
+        "mkdir: /x/y: Permission denied",
+        "done"
+      ),
+    ],
     ["empty output", bash("python3 x.py", "")],
   ])("%s", (_name, result) => {
     expect(classifyToolResult(result)).toBeNull();

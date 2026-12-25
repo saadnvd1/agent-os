@@ -5,6 +5,9 @@ export interface EnvClass {
   label: string;
   // shell: only shell tools' output; guard: any tool's refused call.
   scope: "shell" | "guard";
+  // Only when the command itself failed: its text is common in what commands
+  // print (logs, source, transcripts).
+  failedOnly?: boolean;
   // Any of these, tested per line.
   match: RegExp[];
   // Also has to hold, tested on the whole output.
