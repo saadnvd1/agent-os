@@ -13,7 +13,7 @@ describe("thresholds", () => {
         })[k] ?? null
     );
     expect(c.loadRedMinutes).toBe(3);
-    expect(c.bgQuietMinutes).toBe(20);
+    expect(c.bgQuietMinutes).toBe(45);
     expect(c.restartsMax).toBe(2);
   });
   it("store a number, put the default back on null, and refuse the rest", () => {
