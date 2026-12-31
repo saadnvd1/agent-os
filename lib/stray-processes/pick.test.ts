@@ -188,6 +188,48 @@ describe("the sweep leaves live work alone", () => {
     }
   );
 
+  const session = [
+    p(20, { command: "tmux new-session" }),
+    p(21, { ppid: 20, command: "claude", cwd: "/home/u/repo" }),
+  ];
+
+  it.each([
+    `bash -c git worktree remove ${root}/app-dead && npm run long`,
+    `bash -c until test -f ${root}/app-dead/done; do sleep 1; done`,
+    `bash -c git worktree add ${root}/app-new`,
+  ])("leaves a live session's %s", async (command) => {
+    const shell = p(300, { ppid: 21, command, cwd: "/home/u/repo" });
+    const { kill } = await sweep([...session, shell]);
+    expect(kill).not.toHaveBeenCalled();
+  });
+
+  it("leaves a text match whose parent can't be seen", async () => {
+    const command = `node ${root}/app-dead/x.js`;
+    const { stopped } = await sweep([p(1), p(300, { command, ppid: 999 })]);
+    expect(stopped).toEqual([]);
+  });
+
+  it("stops an orphan and its child, under init or a user's systemd", async () => {
+    const command = `node ${root}/app-dead/x.js`;
+    for (const ppid of [1, 40]) {
+      const { stopped } = await sweep([
+        p(40, { command: "/usr/lib/systemd/systemd --user" }),
+        p(300, { command, ppid }),
+        p(301, { command, ppid: 300, pgid: 300 }),
+      ]);
+      expect(stopped).toEqual([300, 301]);
+    }
+  });
+
+  it("spares the group an orphan shares with a live process", async () => {
+    const { kill } = await sweep([
+      ...session,
+      p(300, { command: `node ${root}/app-dead/x.js`, pgid: 310 }),
+      p(310, { ppid: 21, command: "npm run long", pgid: 310 }),
+    ]);
+    expect(kill.mock.calls).toEqual([[300, "SIGTERM"]]);
+  });
+
   it("never goes by the command of a process with no readable folder", async () => {
     const command = `node ${root}/app-dead/x.js`;
     const { stopped } = await sweep([p(1), p(300, { command, cwd: null })]);

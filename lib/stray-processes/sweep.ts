@@ -48,6 +48,7 @@ export async function sweepStrayProcesses(
       procs,
       worktree: wt,
       serverPids: d.serverPids(),
+      orphansOnlyByText: true,
     });
     stopped.push(...(await terminate(picks, d)));
   }
