@@ -6,6 +6,7 @@
  */
 
 import { releaseSessionLeftovers } from "../sessions/leftovers";
+import { keepHomeAccount, matchCarried } from "../accounts/carried";
 import fs from "fs";
 import os from "os";
 import path from "path";
@@ -89,6 +90,8 @@ async function arrive(
   bundle: TaskBundle,
   opts: ImportOptions
 ): Promise<Session> {
+  // Before anything is cloned or made: refused with no account for it.
+  const home = matchCarried(bundle.homeAccount);
   const project = await ensureProject(bundle.project);
   const projectPath = expandHome(project.working_directory);
   refuseBusyBranch(project.id, bundle.branch);
@@ -167,6 +170,7 @@ async function arrive(
     db.prepare(
       `UPDATE sessions SET name_source = 'user', claude_session_id = ? WHERE id = ?`
     ).run(claude?.sessionId ?? null, id);
+    keepHomeAccount(id, home);
     setTask(db, id, {
       task_prompt: bundle.prompt,
       task_brief: brief,

@@ -5,6 +5,7 @@ import { isValidAgentType } from "@/lib/providers";
 import { clientSend } from "@/lib/chat/client-send";
 import { CHAT_ACCESS } from "@/lib/chat/events";
 import { launchSession } from "@/lib/sessions/launch";
+import { matchCarried } from "@/lib/accounts/carried";
 import { isAgentRole } from "@/lib/models/agent-roles";
 import { ModelUnavailableError } from "@/lib/models/agent-binding";
 import { namesLine, waitBadges } from "@/lib/bus/waits/store";
@@ -96,7 +97,10 @@ export async function POST(request: NextRequest) {
     return { prompt: text, images, files };
   };
   try {
+    // Before anything is cloned or made: refused with no account for it.
+    const homeAccount = matchCarried(body.homeAccount);
     const { session, initialPrompt, repeat } = await launchSession({
+      homeAccount,
       id: str(body.id),
       projectId: str(body.projectId),
       workspaceId: str(body.workspaceId),

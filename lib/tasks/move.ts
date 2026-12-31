@@ -8,6 +8,8 @@
 
 import fs from "fs";
 import os from "os";
+import { carriedName } from "../accounts/carried";
+import { sessionAccount } from "../accounts/resolve";
 import path from "path";
 import { db, type Session } from "../db";
 import { getProject } from "../projects";
@@ -206,6 +208,10 @@ export async function exportTask(id: string, to: string): Promise<TaskBundle> {
       baseBranch: session.base_branch,
       project: await projectRef(project),
       from: os.hostname(),
+      // Another provider's model never gets an account's token.
+      homeAccount: now.model_provider
+        ? undefined
+        : carriedName(sessionAccount(now)),
       claude:
         claudeId && transcript
           ? { sessionId: claudeId, cwd, home: os.homedir(), transcript }

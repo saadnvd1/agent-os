@@ -6,6 +6,7 @@
  * machine's tasks to write a mirror.
  */
 
+import { keepMirrored } from "../../accounts/mirrored";
 import { db, type Session } from "../../db";
 import { isRemoteHost } from "../../hosts";
 import { hostLink, cleanRemoteText } from "../../hosts/remote-api";
@@ -55,9 +56,17 @@ async function applyView(
   gone: Set<string>
 ): Promise<void> {
   if (!view) {
-    if (gone.has(s.id)) setMirrorStatus(s.id, "moved");
+    if (gone.has(s.id)) {
+      keepMirrored(s.host_id, s.id, {});
+      setMirrorStatus(s.id, "moved");
+    }
     return;
   }
+  keepMirrored(
+    s.host_id,
+    s.id,
+    FINISHED[view.state] ? { accountName: view.accountName } : view
+  );
   if (FINISHED[view.state]) {
     setMirrorStatus(s.id, FINISHED[view.state]);
     return;

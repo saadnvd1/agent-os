@@ -30,6 +30,9 @@ export const TASK_CAPABILITIES = [
   // A task's developer-analyst loop: /api/tasks/:id/loop and its leaves
   // (lib/loops). A task started on a linked machine is looped from there.
   "task-loop-1",
+  // Runs a carried task or session on its own account of the name sent with
+  // it (lib/accounts/carried). One without it uses its own setup.
+  "task-account-1",
 ] as const;
 
 export interface HostTasks {

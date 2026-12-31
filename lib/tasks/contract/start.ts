@@ -4,6 +4,8 @@
  * them and the terminal attaches through that machine's AgentOS.
  */
 
+import { carriedName } from "../../accounts/carried";
+import { workspaceAccount } from "../../accounts/resolve";
 import { db, type Project, type Session } from "../../db";
 import { isRemoteHost } from "../../hosts";
 import { requireHostLink } from "../../hosts/remote-api";
@@ -91,7 +93,12 @@ export async function startRemoteTask(
     );
   if (plan)
     await client.requireCapability(link, "remote-plan", "a plan step", "plan");
+  const homeAccount = opts.model?.includes("/")
+    ? undefined
+    : carriedName(workspaceAccount(project.workspace_id));
+  await client.noteAccountSupport(link, homeAccount);
   const { session } = await client.start(link, {
+    homeAccount,
     project: await projectRef(project),
     ...rest,
     ...(plan && {

@@ -61,6 +61,8 @@ export const PEER_ROUTES: readonly PeerRoute[] = [
   // Its name, OS, addresses, agents and models, for the new-session form.
   { method: "GET", pattern: "/api/machine" },
   { method: "GET", pattern: "/api/load" },
+  // Account names and last-seen use, for its Settings; never a reference.
+  { method: "GET", pattern: "/api/accounts/summary" },
 
   { method: "GET", pattern: "/api/worktree-sweep" },
   { method: "POST", pattern: "/api/worktree-sweep" },

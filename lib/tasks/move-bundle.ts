@@ -61,6 +61,9 @@ export interface TaskBundle {
   // there to be built): the plan file, which is never in git. The arriving
   // machine runs no turn; the approval that follows starts one.
   planWait?: { file: string | null };
+  // The name of its home Claude account (lib/accounts/carried); absent for
+  // main, or from a machine that predates it.
+  homeAccount?: string;
 }
 
 export interface OrchestratedBundle {

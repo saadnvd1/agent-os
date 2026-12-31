@@ -33,9 +33,25 @@ export function workspaceAccount(workspaceId: string | null): ClaudeAccount {
   return account;
 }
 
+// The home another machine sent a session with (./carried), its own or the
+// one it was forked from.
+export function carriedHome(sessionId: string): ClaudeAccount | null {
+  const row = db
+    .prepare(
+      `SELECT h.account_id FROM session_home_accounts h
+       WHERE h.session_id = @id OR h.session_id =
+         (SELECT parent_session_id FROM sessions WHERE id = @id)
+       ORDER BY h.session_id != @id LIMIT 1`
+    )
+    .get({ id: sessionId }) as { account_id: string } | undefined;
+  return row ? getAccount(row.account_id) : null;
+}
+
 export const sessionAccount = (
-  session: Pick<Session, "workspace_id" | "project_id">
-): ClaudeAccount => workspaceAccount(sessionWorkspace(session));
+  session: Pick<Session, "workspace_id" | "project_id"> & { id?: string }
+): ClaudeAccount =>
+  (session.id ? carriedHome(session.id) : null) ??
+  workspaceAccount(sessionWorkspace(session));
 
 export const offText = (a: ClaudeAccount) =>
   `The Claude account "${a.name}" is turned off (Settings > Claude accounts)`;

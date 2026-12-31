@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { LinkedAccounts } from "@/lib/accounts/linked";
 import type { AccountsOverview } from "@/lib/accounts/types";
 import { workspaceKeys } from "../workspaces";
 
@@ -31,13 +32,29 @@ function useOverview<T>(select: (data: AccountsOverview) => T) {
 const allAccounts = (data: AccountsOverview) => data.accounts;
 const spillState = ({ spill, events }: AccountsOverview) => ({ spill, events });
 
+export const useLinkedAccountsQuery = () =>
+  useQuery({
+    queryKey: [...accountKeys.all, "linked"],
+    queryFn: async () =>
+      (
+        await json<{ machines: LinkedAccounts[] }>(
+          await fetch("/api/accounts/linked")
+        )
+      ).machines,
+    staleTime: 30000,
+    refetchInterval: 60000,
+  });
+
 export const useAccountsQuery = () => useOverview(allAccounts);
 export const useAccountSpillQuery = () => useOverview(spillState);
 
 export type AccountFields = {
   name?: string;
+  kind?: "tokenvault" | "keychain";
   project?: string;
   desc?: string;
+  service?: string;
+  account?: string;
   enabled?: boolean;
   spill?: boolean;
 };

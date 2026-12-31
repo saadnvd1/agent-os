@@ -18,8 +18,14 @@ export function accountViews(): AccountView[] {
     enabled,
     spill,
     reference: secret ? describeSecretRef(secret) : null,
+    kind:
+      secret?.kind === "tokenvault" || secret?.kind === "keychain"
+        ? secret.kind
+        : null,
     project: secret?.kind === "tokenvault" ? secret.project : null,
     desc: secret?.kind === "tokenvault" ? (secret.desc ?? null) : null,
+    service: secret?.kind === "keychain" ? secret.service : null,
+    account: secret?.kind === "keychain" ? (secret.account ?? null) : null,
     workspaces: workspacesUsing(id),
   }));
 }

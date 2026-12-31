@@ -79,6 +79,7 @@ export const STATIC_SIBLINGS = [
   "me",
   "items",
   "link",
+  "linked",
   "network",
   "order",
   "pending",
@@ -87,6 +88,7 @@ export const STATIC_SIBLINGS = [
   "queue",
   "resolve",
   "status",
+  "summary",
 ];
 // No leading "-": an id that reaches a command line can't read as an option.
 const ID = `(?!(?:${STATIC_SIBLINGS.join("|")})(?:/|$))[A-Za-z0-9_][A-Za-z0-9._-]*`;

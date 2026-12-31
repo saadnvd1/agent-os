@@ -192,6 +192,8 @@ export interface PeerStart {
   name?: string | null;
   prompt?: string;
   view?: "chat" | "terminal";
+  // The name of its home Claude account (lib/accounts/carried).
+  homeAccount?: string;
 }
 
 /**
@@ -228,6 +230,7 @@ export async function startOnPeer(
     name: start.name ?? undefined,
     prompt: start.prompt || undefined,
     view: start.view,
+    homeAccount: start.homeAccount,
   };
   // A carried project may be cloned there first.
   const timeout = start.ref ? 180000 : 60000;

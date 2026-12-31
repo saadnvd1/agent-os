@@ -1,10 +1,18 @@
 "use client";
 
 import { useState } from "react";
+import { LinkedAccounts } from "./LinkedAccounts";
 import { SettingBlock, SettingSection } from "@/components/Settings/SettingRow";
 import { SwitchSetting } from "@/components/Settings/settings-fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { ShimmeringLoader } from "@/components/ui/skeleton";
 import {
   useAccountMutations,
@@ -46,7 +54,7 @@ export function AccountsSection() {
       {adding ? (
         <SettingSection
           title="Add an account"
-          help="AgentOS stores where the token is kept in tokenvault, never the token itself. Make one with `claude setup-token`, signed in as that account."
+          help="AgentOS stores where the token is kept, never the token itself. Make one with `claude setup-token`, signed in as that account."
         >
           <AccountForm onDone={() => setAdding(false)} />
         </SettingSection>
@@ -55,6 +63,7 @@ export function AccountsSection() {
           Add an account
         </Button>
       )}
+      <LinkedAccounts />
     </div>
   );
 }
@@ -201,6 +210,19 @@ function AccountCard({
   );
 }
 
+const KINDS = {
+  tokenvault: { label: "tokenvault", a: "project", b: "desc" },
+  keychain: { label: "macOS Keychain", a: "service", b: "account" },
+} as const;
+type Kind = keyof typeof KINDS;
+
+const FIELD_LABELS = {
+  project: "Tokenvault project",
+  desc: "Tokenvault description",
+  service: "Keychain service",
+  account: "Keychain account (optional)",
+};
+
 function AccountForm({
   account,
   onDone,
@@ -210,14 +232,25 @@ function AccountForm({
 }) {
   const { create, update } = useAccountMutations();
   const [name, setName] = useState(account?.name ?? "");
-  const [project, setProject] = useState(account?.project ?? "");
-  const [desc, setDesc] = useState(account?.desc ?? "");
+  const [kind, setKind] = useState<Kind>(account?.kind ?? "tokenvault");
+  const [values, setValues] = useState({
+    project: account?.project ?? "",
+    desc: account?.desc ?? "",
+    service: account?.service ?? "",
+    account: account?.account ?? "",
+  });
   const saving = create.isPending || update.isPending;
   const error = create.error ?? update.error;
+  const keys = [KINDS[kind].a, KINDS[kind].b];
   const fields = [
-    { label: "Name", value: name, set: setName },
-    { label: "Tokenvault project", value: project, set: setProject },
-    { label: "Tokenvault description", value: desc, set: setDesc },
+    { key: "name", label: "Name", value: name, set: setName, required: true },
+    ...keys.map((key) => ({
+      key,
+      label: FIELD_LABELS[key],
+      value: values[key],
+      set: (v: string) => setValues((all) => ({ ...all, [key]: v })),
+      required: key !== "account",
+    })),
   ];
   return (
     <form
@@ -225,14 +258,34 @@ function AccountForm({
       className="space-y-3 p-3"
       onSubmit={(e) => {
         e.preventDefault();
-        const values = { name, project, desc };
+        const chosen = Object.fromEntries(
+          keys
+            .filter((key) => values[key].trim())
+            .map((key) => [key, values[key]])
+        );
+        const fields = { name, kind, ...chosen };
         if (account)
-          update.mutate({ id: account.id, ...values }, { onSuccess: onDone });
-        else create.mutate(values, { onSuccess: onDone });
+          update.mutate({ id: account.id, ...fields }, { onSuccess: onDone });
+        else create.mutate(fields, { onSuccess: onDone });
       }}
     >
+      <label className="block space-y-1 text-sm">
+        <span>Token kept in</span>
+        <Select value={kind} onValueChange={(v) => setKind(v as Kind)}>
+          <SelectTrigger className={`${FIELD} w-full`}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {Object.entries(KINDS).map(([value, k]) => (
+              <SelectItem key={value} value={value}>
+                {k.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </label>
       {fields.map((f) => (
-        <label key={f.label} className="block space-y-1 text-sm">
+        <label key={f.key} className="block space-y-1 text-sm">
           <span>{f.label}</span>
           <Input
             className={FIELD}
@@ -240,7 +293,7 @@ function AccountForm({
             onChange={(e) => f.set(e.target.value)}
             autoCapitalize="off"
             autoCorrect="off"
-            required
+            required={f.required}
           />
         </label>
       ))}

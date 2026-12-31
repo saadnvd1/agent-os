@@ -19,7 +19,7 @@ import * as fs from "fs";
 import { isPaused } from "../orchestrator/pause";
 import { brakesEnabled } from "../orchestrator/brakes";
 import { hasRoomElsewhere } from "../accounts/choose";
-import { accountOffReason, workspaceAccountId } from "../accounts/resolve";
+import { carriedHome, offText, workspaceAccount } from "../accounts/resolve";
 import { readUsage, windowRefusal } from "../orchestrator/usage";
 import { inBackground } from "../async-operations";
 import { deleteQueued, enqueue, listQueue } from "../chat/queued";
@@ -67,9 +67,9 @@ export function launchHold(sessionId: string): string | null {
     .prepare(`SELECT agent_type FROM sessions WHERE id = ?`)
     .get(sessionId) as { agent_type: string } | undefined;
   if (agent && agent.agent_type !== "claude") return null;
-  const off = accountOffReason(row.workspace_id);
-  if (off) return off;
-  const account = workspaceAccountId(row.workspace_id);
+  const home = carriedHome(sessionId) ?? workspaceAccount(row.workspace_id);
+  if (!home.enabled) return offText(home);
+  const account = home.id;
   const window =
     brakesEnabled() && !hasRoomElsewhere(account)
       ? windowRefusal(readUsage({ account }))
