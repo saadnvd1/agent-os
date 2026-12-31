@@ -1,5 +1,4 @@
 import fs from "fs";
-import os from "os";
 import path from "path";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
@@ -8,6 +7,7 @@ import {
   pickAccount,
   type Candidate,
 } from "./choose";
+import { tempDir } from "../test-temp";
 import { clearRefusals, recordRefusal } from "./refusals";
 import { setSpillEnabled } from "./spill";
 import { seenWindows, standingFrom, standingOf } from "./standing";
@@ -147,20 +147,16 @@ describe("standing", () => {
   });
 
   it("ignores the statusline's file once there's a second account", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aos-limits-"));
+    const dir = tempDir("aos-limits-");
     const file = path.join(dir, "limits.json");
     const sec = Math.floor(Date.now() / 1000);
     fs.writeFileSync(
       file,
       JSON.stringify({ window: sec + 3600, samples: [[sec, 99]] })
     );
-    try {
-      expect(seenWindows("main", { file })).toMatchObject([{ pct: 99 }]);
-      secondAccount();
-      expect(seenWindows("main", { file })).toEqual([]);
-    } finally {
-      fs.rmSync(dir, { recursive: true, force: true });
-    }
+    expect(seenWindows("main", { file })).toMatchObject([{ pct: 99 }]);
+    secondAccount();
+    expect(seenWindows("main", { file })).toEqual([]);
   });
 
   it("holds a per-model refusal against that family only", () => {
