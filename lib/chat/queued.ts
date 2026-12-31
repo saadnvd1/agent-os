@@ -258,6 +258,25 @@ export function moveToFront(sessionId: string, id: string): boolean {
   );
 }
 
+// AgentOS's own message, ahead of everything queued. Not held to the queue's
+// size, which would drop it, and the same id is only queued once.
+export function enqueueFront(
+  sessionId: string,
+  m: { id: string; text: string } & SentBy
+): void {
+  db.prepare(
+    `INSERT OR IGNORE INTO chat_queue (id, session_id, position, text, sent_by, created_at)
+     VALUES (?, ?, (SELECT COALESCE(MIN(position), 0) - 1 FROM chat_queue WHERE session_id = ?), ?, ?, ?)`
+  ).run(
+    m.id,
+    sessionId,
+    sessionId,
+    m.text,
+    JSON.stringify({ from: m.from, origin: m.origin } satisfies SentBy),
+    Date.now()
+  );
+}
+
 export function clearQueue(sessionId: string): void {
   db.prepare(`DELETE FROM chat_queue WHERE session_id = ?`).run(sessionId);
 }

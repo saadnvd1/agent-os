@@ -18,6 +18,7 @@ import { launchClaude, promptFileFor } from "../agents/launch";
 import * as fs from "fs";
 import { isPaused } from "../orchestrator/pause";
 import { brakesEnabled } from "../orchestrator/brakes";
+import { hasRoomElsewhere } from "../accounts/choose";
 import { accountOffReason, workspaceAccountId } from "../accounts/resolve";
 import { readUsage, windowRefusal } from "../orchestrator/usage";
 import { inBackground } from "../async-operations";
@@ -69,7 +70,10 @@ export function launchHold(sessionId: string): string | null {
   const off = accountOffReason(row.workspace_id);
   if (off) return off;
   const account = workspaceAccountId(row.workspace_id);
-  const window = brakesEnabled() ? windowRefusal(readUsage({ account })) : null;
+  const window =
+    brakesEnabled() && !hasRoomElsewhere(account)
+      ? windowRefusal(readUsage({ account }))
+      : null;
   return window ? `held by the brakes: ${window}` : null;
 }
 

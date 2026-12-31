@@ -19,6 +19,7 @@ export const accountPatchSchema = z.strictObject({
   project: refName.optional(),
   desc: refName.optional(),
   enabled: z.boolean().optional(),
+  spill: z.boolean().optional(),
 });
 
 interface Row {
@@ -26,19 +27,26 @@ interface Row {
   name: string;
   secret: string | null;
   enabled: number;
+  spill: number;
 }
 
 function toAccount(row: Row): ClaudeAccount {
   let secret: SecretRef | null = null;
   if (row.secret) secret = JSON.parse(row.secret) as SecretRef;
-  return { id: row.id, name: row.name, secret, enabled: !!row.enabled };
+  return {
+    id: row.id,
+    name: row.name,
+    secret,
+    enabled: !!row.enabled,
+    spill: !!row.spill,
+  };
 }
 
 export function listAccounts(): ClaudeAccount[] {
   return (
     db
       .prepare(
-        `SELECT id, name, secret, enabled FROM claude_accounts
+        `SELECT id, name, secret, enabled, spill FROM claude_accounts
          ORDER BY id != 'main', created_at, rowid`
       )
       .all() as Row[]
@@ -48,7 +56,7 @@ export function listAccounts(): ClaudeAccount[] {
 export function getAccount(id: string): ClaudeAccount | null {
   const row = db
     .prepare(
-      `SELECT id, name, secret, enabled FROM claude_accounts WHERE id = ?`
+      `SELECT id, name, secret, enabled, spill FROM claude_accounts WHERE id = ?`
     )
     .get(id) as Row | undefined;
   return row ? toAccount(row) : null;
@@ -85,11 +93,12 @@ export function updateAccount(
     secret = reference(project, desc);
   }
   db.prepare(
-    `UPDATE claude_accounts SET name = ?, secret = ?, enabled = ? WHERE id = ?`
+    `UPDATE claude_accounts SET name = ?, secret = ?, enabled = ?, spill = ? WHERE id = ?`
   ).run(
     patch.name ?? current.name,
     secret,
     (patch.enabled ?? current.enabled) ? 1 : 0,
+    (patch.spill ?? current.spill) ? 1 : 0,
     id
   );
   return getAccount(id);

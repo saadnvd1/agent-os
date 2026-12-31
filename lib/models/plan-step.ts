@@ -6,6 +6,7 @@
  * model) and is told to follow the plan.
  */
 
+import { accountPending } from "../accounts/session-state";
 import fs from "fs";
 import path from "path";
 import { db, type Session } from "../db";
@@ -425,7 +426,7 @@ export async function handoffAfterPlan(
     return false;
   }
   // Mid-turn, the turn's own end decides.
-  if (env.turnRunning?.()) return false;
+  if (env.turnRunning?.() || accountPending(sessionId)) return false;
   const found = await readPlan(s);
   if (found.text === null) {
     const w = stateOf(sessionId);

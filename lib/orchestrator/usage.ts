@@ -188,7 +188,7 @@ const quietly = <T>(read: () => T | null): T | null => {
   }
 };
 
-const clock = (sec: number, nowSec: number): string => {
+export const clock = (sec: number, nowSec = Date.now() / 1000): string => {
   const d = new Date(sec * 1000);
   const time = d.toLocaleTimeString("en-US", {
     hour: "numeric",
@@ -224,13 +224,12 @@ export interface UsageSources {
   activity?: (account: string) => number | null;
 }
 
-export function readUsage({
+// The series of each window the account reports now.
+export function reportedSeries({
   account = MAIN_ACCOUNT,
   file = LIMITS_FILE,
-  nowSec = Date.now() / 1000,
   stored = storedSeries,
-  activity = lastAgentActivity,
-}: UsageSources = {}): UsageState {
+}: UsageSources = {}): { window: LimitWindow; series: Series }[] {
   const own = new Map(
     WINDOW_NAMES.map((w) => [w, quietly(() => stored(w, account))])
   );
@@ -243,18 +242,34 @@ export function readUsage({
   // The statusline's file is the machine's own login.
   const statusline =
     account === MAIN_ACCOUNT ? toSeries(readLimitsFile(file)) : null;
-  const windows: WindowState[] = [];
-  let activityAt: number | null | undefined;
-  for (const window of WINDOW_NAMES) {
-    const chosen = [
+  return WINDOW_NAMES.flatMap((window) => {
+    const series = [
       window === "five_hour" ? statusline : null,
       own.get(window) ?? null,
     ]
       .filter((s): s is Series => s !== null)
       .sort((a, b) => newestAt(b) - newestAt(a))[0];
-    if (!chosen) continue;
+    return series && newestAt(series) >= newestStored - UNKNOWN_AFTER
+      ? [{ window, series }]
+      : [];
+  });
+}
+
+export function readUsage({
+  account = MAIN_ACCOUNT,
+  file = LIMITS_FILE,
+  nowSec = Date.now() / 1000,
+  stored = storedSeries,
+  activity = lastAgentActivity,
+}: UsageSources = {}): UsageState {
+  const windows: WindowState[] = [];
+  let activityAt: number | null | undefined;
+  for (const { window, series: chosen } of reportedSeries({
+    account,
+    file,
+    stored,
+  })) {
     const sampledAt = newestAt(chosen);
-    if (sampledAt < newestStored - UNKNOWN_AFTER) continue;
     if (nowSec - sampledAt <= UNKNOWN_AFTER) {
       windows.push({
         window,

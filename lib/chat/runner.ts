@@ -86,6 +86,7 @@ import { GUEST_GATE_CAP, type WorkerEvent } from "./worker/protocol";
 import type { WorkerClient } from "./worker/client";
 import { DEMO_REFUSAL, demoMode } from "../security/demo";
 import { chatHold, chatRefusal } from "./hold";
+import { accountState } from "../accounts/session-state";
 import { getHost } from "../hosts";
 import { hostLink } from "../hosts/remote-api";
 import { ownerUi } from "../owner";
@@ -305,7 +306,11 @@ async function ensureLive(sessionId: string, spawn = true): Promise<Live> {
         }
         // It retired itself for a current worker, or ended its agent's
         // conversation at the context threshold: what it queued goes now.
-        if (live?.retireSent || refreshedAway(sessionId))
+        if (
+          live?.retireSent ||
+          refreshedAway(sessionId) ||
+          accountState(sessionId)?.moving
+        )
           resumed.delete(sessionId);
         // Its agent died mid-turn, with messages still queued, or with a
         // turn cut off. (One this server let go, it stopped on purpose.)

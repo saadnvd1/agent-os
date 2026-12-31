@@ -6,8 +6,16 @@ import { SwitchSetting } from "@/components/Settings/settings-fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ShimmeringLoader } from "@/components/ui/skeleton";
-import { useAccountMutations, useAccountsQuery } from "@/data/accounts";
-import { MAIN_ACCOUNT, type AccountView } from "@/lib/accounts/types";
+import {
+  useAccountMutations,
+  useAccountSpillQuery,
+  useAccountsQuery,
+} from "@/data/accounts";
+import {
+  MAIN_ACCOUNT,
+  type AccountEvent,
+  type AccountView,
+} from "@/lib/accounts/types";
 
 const BUTTON = "h-11 md:h-9";
 const FIELD = "h-11 md:h-9";
@@ -27,12 +35,13 @@ export function AccountsSection() {
   return (
     <div>
       <p className="text-muted-foreground mb-4 text-sm">
-        A workspace runs its Claude agents on one account, chosen under
-        Workspaces. Turning an account off stops new starts in its workspaces;
-        nothing moves to another account.
+        A workspace&apos;s Claude agents start on its home account, chosen under
+        Workspaces, and can move when it&apos;s nearly full. Turning an account
+        off stops new starts in its workspaces.
       </p>
+      <SpillSetting several={accounts.length > 1} />
       {accounts.map((a) => (
-        <AccountCard key={a.id} account={a} />
+        <AccountCard key={a.id} account={a} several={accounts.length > 1} />
       ))}
       {adding ? (
         <SettingSection
@@ -50,7 +59,73 @@ export function AccountsSection() {
   );
 }
 
-function AccountCard({ account: a }: { account: AccountView }) {
+const when = (at: number) =>
+  new Date(at).toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+
+const sessions = (n: number) => `${n} session${n === 1 ? "" : "s"}`;
+
+function eventCounts(e: AccountEvent): string {
+  const did = [
+    e.moved > 0 && `moved ${sessions(e.moved)}`,
+    e.held > 0 && `held ${sessions(e.held)}`,
+  ].filter(Boolean);
+  return did.join(", ");
+}
+
+// The switch for all of it, and the accounts that filled up lately.
+function SpillSetting({ several }: { several: boolean }) {
+  const { data, isPending } = useAccountSpillQuery();
+  const { setSpill } = useAccountMutations();
+  if (isPending) return <ShimmeringLoader className="mb-4 h-20 w-full" />;
+  if (!data) return null;
+  return (
+    <SettingSection title="When an account is nearly full">
+      <SwitchSetting
+        id="account-spill"
+        label="Move to another account"
+        help={
+          several
+            ? "Claude sessions carry on, same conversation, on an account with room. With none, they wait for a reset."
+            : "Add a second account for sessions to move to. Until then they wait for a reset."
+        }
+        checked={data.spill}
+        onSave={(on) => setSpill.mutateAsync(on)}
+        undoable
+      />
+      {data.events.length > 0 && (
+        <SettingBlock id="account-events">
+          <ul className="divide-border divide-y">
+            {data.events.map((e) => (
+              <li
+                key={e.id}
+                className="py-2 text-xs break-words first:pt-0 last:pb-0"
+              >
+                {e.account} filled up · {when(e.at)}
+                <span className="text-muted-foreground block">
+                  {eventCounts(e)}
+                  {e.resetsAt && ` · resets ${when(e.resetsAt)}`}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </SettingBlock>
+      )}
+    </SettingSection>
+  );
+}
+
+function AccountCard({
+  account: a,
+  several,
+}: {
+  account: AccountView;
+  several: boolean;
+}) {
   const { update, remove, check } = useAccountMutations();
   const [editing, setEditing] = useState(false);
   const main = a.id === MAIN_ACCOUNT;
@@ -61,12 +136,22 @@ function AccountCard({ account: a }: { account: AccountView }) {
     <SettingSection title={a.name}>
       <SwitchSetting
         id={`account-on-${a.id}`}
-        label={main ? "Sign-in" : "Token"}
+        label="Account on"
         help={main ? "This machine's own Claude sign-in." : a.reference}
         checked={a.enabled}
         onSave={(enabled) => update.mutateAsync({ id: a.id, enabled })}
         undoable
       />
+      {several && (
+        <SwitchSetting
+          id={`account-spill-${a.id}`}
+          label="Allow session moves"
+          help="Its sessions can move away when it's full, and others can move to it."
+          checked={a.spill}
+          onSave={(spill) => update.mutateAsync({ id: a.id, spill })}
+          undoable
+        />
+      )}
       <SettingBlock id={`account-use-${a.id}`}>
         <p className="text-muted-foreground text-xs break-words">
           {used ? `Used by ${used}.` : "No workspace uses it."}

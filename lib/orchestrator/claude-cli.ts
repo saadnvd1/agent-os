@@ -10,6 +10,7 @@
 
 import { spawn } from "child_process";
 import { runUsageOf, type RunUsage } from "../usage/check-runs";
+import { spillAccount } from "../accounts/for-session";
 import { accountEnv, workspaceAccount } from "../accounts/resolve";
 import { routedRun } from "../models/launch";
 import type { ModelRole } from "../models/roles";
@@ -106,10 +107,12 @@ export const runClaude: ClaudeRunner = async (run) => {
       ? await routedRun(run.role, { workspaceId: run.workspaceId })
       : null;
   const provider = routed?.provider ?? "anthropic";
-  // The workspace's Claude account, unless another provider runs it. It
-  // failing fails the run: never another account's quota.
+  // The workspace's Claude account, or one with room while that's full, unless
+  // another provider runs it. It failing fails the run.
   const account =
-    provider === "anthropic" ? workspaceAccount(run.workspaceId ?? null) : null;
+    provider === "anthropic"
+      ? spillAccount(workspaceAccount(run.workspaceId ?? null), run.model)
+      : null;
   const result = await execClaude(
     { ...run, model: run.model ?? routed?.model },
     {

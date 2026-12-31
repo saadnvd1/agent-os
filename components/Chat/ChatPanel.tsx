@@ -11,6 +11,7 @@ import {
 import { ArrowDown, GitFork, Loader2 } from "lucide-react";
 import type { ClipboardEvent } from "react";
 import { useChat } from "@/data/chat/useChat";
+import { AccountHoldBanner } from "./AccountHoldBanner";
 import { PausedBanner } from "./PausedBanner";
 import { WorktreeRemovedNotice } from "./WorktreeRemovedNotice";
 import { groupTimeline } from "@/lib/chat/group";
@@ -695,6 +696,7 @@ export function ChatPanel({
           onFork={forksOn ? forkQuote : undefined}
         />
         <PausedBanner sessionId={sessionId} />
+        <AccountHoldBanner sessionId={sessionId} />
         <WorktreeRemovedNotice sessionId={sessionId} />
         <ForksStrip sessionId={sessionId} />
         <Queue
