@@ -243,6 +243,33 @@ describe("moving a chat between accounts", () => {
     expect(queue[1].text).toBe("q0");
   });
 
+  it("queues one continue however many turns are refused", async () => {
+    reading(other, 100);
+    const w = await startWorker("main");
+    await refuse(w, didWork);
+    await new Promise((r) => setTimeout(r, 5));
+    await refuse(w, didWork);
+    expect(
+      listQueue(w.id).filter((m) => m.id.startsWith(CONTINUE_PREFIX))
+    ).toHaveLength(1);
+  });
+
+  it("survives a refusal it can't record", async () => {
+    const w = await startWorker("main");
+    await w.send("one");
+    getDb().exec(`ALTER TABLE account_refusals RENAME TO refusals_away`);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await refuse(w);
+      expect(log).toHaveBeenCalled();
+    } finally {
+      getDb().exec(`ALTER TABLE refusals_away RENAME TO account_refusals`);
+      log.mockRestore();
+    }
+    await w.send("two");
+    expect(w.sent()).toEqual(["one", "two"]);
+  });
+
   it("interrupts an agent waiting out the limit itself", async () => {
     const w = await startWorker("main");
     await w.send("one");

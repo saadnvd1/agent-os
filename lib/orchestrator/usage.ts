@@ -16,6 +16,7 @@
 import fs from "fs";
 import os from "os";
 import path from "path";
+import { listAccounts } from "../accounts/store";
 import { MAIN_ACCOUNT } from "../accounts/types";
 import {
   lastAgentActivity,
@@ -239,9 +240,12 @@ export function reportedSeries({
     0,
     ...[...own.values()].flatMap((s) => (s ? [newestAt(s)] : []))
   );
-  // The statusline's file is the machine's own login.
+  // The statusline's file is the machine's own login's only while that's the
+  // only account: a terminal session on another writes its figures there too.
   const statusline =
-    account === MAIN_ACCOUNT ? toSeries(readLimitsFile(file)) : null;
+    account === MAIN_ACCOUNT && !quietly(() => listAccounts().length > 1)
+      ? toSeries(readLimitsFile(file))
+      : null;
   return WINDOW_NAMES.flatMap((window) => {
     const series = [
       window === "five_hour" ? statusline : null,

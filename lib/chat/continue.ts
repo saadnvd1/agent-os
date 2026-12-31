@@ -17,7 +17,7 @@ import { seenWindows } from "../accounts/standing";
 import { getAccount } from "../accounts/store";
 import { recordReadings } from "../usage/rate-limits";
 import type { LimitRefusal } from "./events";
-import { enqueueFront } from "./queued";
+import { enqueueFront, listQueue } from "./queued";
 
 export const CONTINUE_PREFIX = "user-continue-";
 export const CONTINUE_TEXT =
@@ -50,17 +50,19 @@ export function holdReason(accountId: string, onlyOne: boolean): string {
 }
 
 export function afterRefusal(t: RefusedTurn, now = Date.now()): Refused {
-  return db.transaction(() => {
+  // Immediate: it reads before it writes, and many workers refused at once
+  // would otherwise fail with a stale snapshot instead of waiting.
+  const settle = db.transaction(() => {
     const { window, scope } = t.refusal;
     const known = seenWindows(t.accountId, { nowSec: now / 1000 });
-    const fullest = [...known].sort((a, b) => b.pct - a.pct)[0];
-    const resetsAt =
-      t.refusal.resetsAt ??
-      (fullest?.resetsAt && fullest.resetsAt > now ? fullest.resetsAt : null);
+    // Only the refused window's own reset: another's could be days later.
+    const own = known.find((w) => w.window === window)?.resetsAt;
+    const resetsAt = t.refusal.resetsAt ?? (own && own > now ? own : null);
     const until = resetsAt ?? now + REFUSAL_FALLBACK_MS;
     recordRefusal(t.accountId, scope, until, now);
     // A refusal is a reading for the account, when it's about a whole window.
-    if (window && scope === "all")
+    // Without a reset it would read as full for the whole window.
+    if (window && scope === "all" && resetsAt)
       recordReadings(
         [
           {
@@ -96,10 +98,12 @@ export function afterRefusal(t: RefusedTurn, now = Date.now()): Refused {
       );
       recordFill(t.accountId, t.sessionId, null, wakes, now);
     } else setMoving(t.sessionId, true);
+    // One queued continue per session, however many turns are refused.
+    const queued = t.noContinue ? null : queuedContinue(t.sessionId);
     const continueId = t.noContinue
       ? null
-      : `${CONTINUE_PREFIX}${t.messageId ?? now}`;
-    if (continueId)
+      : (queued ?? `${CONTINUE_PREFIX}${t.messageId ?? now}`);
+    if (continueId && !queued)
       enqueueFront(t.sessionId, {
         id: continueId,
         text: CONTINUE_TEXT,
@@ -107,5 +111,10 @@ export function afterRefusal(t: RefusedTurn, now = Date.now()): Refused {
         origin: { kind: "event", label: "AgentOS" },
       });
     return { held, moving: !held, continueId };
-  })();
+  });
+  return settle.immediate();
 }
+
+const queuedContinue = (sessionId: string): string | null =>
+  listQueue(sessionId).find((m) => m.id.startsWith(CONTINUE_PREFIX))?.id ??
+  null;

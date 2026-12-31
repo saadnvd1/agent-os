@@ -7,6 +7,8 @@ import { afterRefusal } from "../chat/continue";
 import { statusOf } from "../orchestrator/facts";
 import { accountForStart } from "./for-session";
 import { recentFills } from "./fills";
+import { REFUSAL_FALLBACK_MS } from "./refusals";
+import { standingOf } from "./standing";
 import { getSessionRow } from "./session";
 import {
   accountState,
@@ -108,6 +110,60 @@ describe("sessions held for an account", () => {
     expect(isHeld(id)).toBe(true);
     expect(await tick()).toEqual([id]);
     expect(isHeld(id)).toBe(false);
+  });
+
+  it("retries a start that failed, backing off, and says why", async () => {
+    const id = session();
+    setMoving(id, true);
+    const failing = (now: number) =>
+      accountTick(
+        {
+          release: async () => {
+            throw new Error("token unreadable");
+          },
+          running: () => [],
+        },
+        now
+      );
+    const now = Date.now();
+    await failing(now);
+    expect(accountState(id)).toMatchObject({
+      holdKind: "retry",
+      holdUntil: now + 30_000,
+      resumeTries: 1,
+    });
+    expect(chatHold(id)).toMatch(/couldn't start: token unreadable/);
+    expect(await tick(now + 10_000)).toEqual([]);
+    await failing(now + 30_000);
+    expect(accountState(id)).toMatchObject({
+      holdUntil: now + 90_000,
+      resumeTries: 2,
+    });
+    expect(await tick(now + 90_000)).toEqual([id]);
+    expect(accountState(id)).toMatchObject({ holdKind: null, resumeTries: 0 });
+  });
+
+  it("never borrows another window's reset for a refusal", () => {
+    const other = secondAccount().id;
+    reading(other, 100);
+    reading("main", 40, { hours: 100 });
+    const id = session();
+    const now = Date.now();
+    afterRefusal(
+      {
+        sessionId: id,
+        accountId: "main",
+        home: "main",
+        family: null,
+        refusal: { scope: "all", window: "five_hour", resetsAt: null },
+        messageId: null,
+        didWork: true,
+        noContinue: false,
+      },
+      now
+    );
+    expect(accountState(id)?.holdUntil).toBe(now + REFUSAL_FALLBACK_MS);
+    expect(standingOf("main", null, now + HOUR).fullUntil).toBeNull();
   });
 
   it("forgets one that left Claude", async () => {

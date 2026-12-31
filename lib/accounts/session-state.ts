@@ -7,7 +7,8 @@
 import { db } from "../db";
 
 // "refused": a continue was refused too, so only the reset releases it.
-export type HoldKind = "full" | "refused";
+// "retry": its agent failed to start, and is tried again at `until`.
+export type HoldKind = "full" | "refused" | "retry";
 
 export interface SessionAccountState {
   moving: boolean;
@@ -15,6 +16,8 @@ export interface SessionAccountState {
   holdUntil: number | null;
   holdReason: string | null;
   waitSince: number | null;
+  // Starts that failed in a row.
+  resumeTries: number;
 }
 
 interface Row {
@@ -23,12 +26,14 @@ interface Row {
   hold_until: number | null;
   hold_reason: string | null;
   wait_since: number | null;
+  resume_tries: number;
 }
 
 export function accountState(sessionId: string): SessionAccountState | null {
   const r = db
     .prepare(
-      `SELECT moving, hold_kind, hold_until, hold_reason, wait_since
+      `SELECT moving, hold_kind, hold_until, hold_reason, wait_since,
+         resume_tries
        FROM session_accounts WHERE session_id = ?`
     )
     .get(sessionId) as Row | undefined;
@@ -39,6 +44,7 @@ export function accountState(sessionId: string): SessionAccountState | null {
         holdUntil: r.hold_until,
         holdReason: r.hold_reason,
         waitSince: r.wait_since,
+        resumeTries: r.resume_tries,
       }
     : null;
 }
@@ -73,6 +79,12 @@ export function setMoving(sessionId: string, moving: boolean): void {
     moving ? 1 : 0,
     sessionId
   );
+}
+
+export function setResumeTries(sessionId: string, tries: number): void {
+  db.prepare(
+    `UPDATE session_accounts SET resume_tries = ? WHERE session_id = ?`
+  ).run(tries, sessionId);
 }
 
 export function setWaitSince(sessionId: string, at: number | null): void {

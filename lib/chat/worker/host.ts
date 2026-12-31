@@ -622,13 +622,26 @@ export class ChatHost {
   private settleRefusal(): void {
     if (!this.mover.wasRefused || this.closed) return;
     const sent = this.turnMessage;
-    this.mover.settle({
-      model: this.session.model,
-      messageId: sent?.id ?? null,
-      didWork: this.turnDidWork,
-      noContinue: !!this.compacting || (!!sent && isGuestDrive(sent)),
-      background: () => [...this.runningTasks.values()],
-    });
+    try {
+      this.mover.settle({
+        model: this.session.model,
+        messageId: sent?.id ?? null,
+        didWork: this.turnDidWork,
+        noContinue: !!this.compacting || (!!sent && isGuestDrive(sent)),
+        background: () => [...this.runningTasks.values()],
+      });
+    } catch (error) {
+      // A throw here would end the worker's event loop.
+      console.error("[accounts] settling a refused turn failed:", error);
+      this.record({
+        id: `error-limit-${Date.now()}`,
+        kind: "error",
+        message:
+          "The account hit its usage limit and the session couldn't be moved. Send a message to try again.",
+        createdAt: Date.now(),
+      });
+      return;
+    }
     if (sent && isGuestDrive(sent))
       this.record({
         id: `note-limit-${Date.now()}`,

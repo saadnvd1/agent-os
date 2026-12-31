@@ -32,7 +32,8 @@ export default {
       hold_until INTEGER,
       hold_reason TEXT,
       held_at INTEGER,
-      wait_since INTEGER
+      wait_since INTEGER,
+      resume_tries INTEGER NOT NULL DEFAULT 0
     )`);
     // One row per account filling up, and who it moved or held.
     db.exec(`CREATE TABLE IF NOT EXISTS account_fills (

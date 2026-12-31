@@ -41,3 +41,10 @@ rollup stay on main.
 
 **Alternative rejected.** Balancing sessions across accounts by use: it moves
 conversations constantly and pays the re-read each time.
+
+## Added after review
+
+- The statusline's limits file is read only while there is one account: with more, a terminal session on another could write its figures there.
+- A session has at most one queued continue.
+- A resume whose agent fails to start is held and retried with a backoff (30 seconds, doubling to 30 minutes), showing the error.
+- A refusal with no reset time never borrows another window's: it is retried after 30 minutes.

@@ -17,7 +17,8 @@ export function recordFill(
   resetsAt: number | null,
   at = Date.now()
 ): void {
-  db.transaction(() => {
+  // Immediate: it reads before it writes.
+  const record = db.transaction(() => {
     const open = db
       .prepare(
         `SELECT id FROM account_fills WHERE account_id = ?
@@ -39,7 +40,8 @@ export function recordFill(
        ON CONFLICT(fill_id, session_id) DO UPDATE SET
          to_account = COALESCE(excluded.to_account, to_account), at = excluded.at`
     ).run(fill, sessionId, to, at);
-  })();
+  });
+  record.immediate();
 }
 
 export function recentFills(limit = 5): AccountEvent[] {
