@@ -105,7 +105,7 @@ setup_service() {
                 fi
                 ;;
             older)
-                setup_note "The service AgentOS installed before doesn't restart it after a crash."
+                setup_note "The service file is one an earlier AgentOS wrote."
                 if setup_yn "Update it?" y n; then
                     cmd_enable
                 else

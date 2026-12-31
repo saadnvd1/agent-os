@@ -1,6 +1,7 @@
 import fs from "fs";
 import { execFile } from "child_process";
 import { promisify } from "util";
+import { lsofBin } from "../lsof";
 
 const execFileAsync = promisify(execFile);
 
@@ -44,7 +45,7 @@ export async function processCwd(pid: number): Promise<string | null> {
   try {
     if (process.platform === "linux")
       return real(fs.readlinkSync(`/proc/${pid}/cwd`));
-    const out = await probe("lsof", [
+    const out = await probe(lsofBin(), [
       "-a",
       "-p",
       String(pid),

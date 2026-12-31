@@ -3,12 +3,14 @@
 
 import { readLiveRecord } from "../dev-instance/liveServer";
 import { pidAlive } from "../dev-instance/processInfo";
-import { listProcesses, portHolders } from "./list";
+import { cwdProblem, listProcesses, portHolders } from "./list";
 import { pickProcesses, type Pick } from "./pick";
 import type { Proc, Stopped } from "./types";
 
 export interface StopDeps {
   list: () => Promise<Proc[]>;
+  // Why the last listing has no folders, or null.
+  cwdProblem: () => string | null;
   holders: (ports: number[]) => Promise<number[]>;
   serverPids: () => number[];
   kill: (pid: number, signal: NodeJS.Signals) => void;
@@ -19,6 +21,7 @@ export interface StopDeps {
 
 export const realDeps: StopDeps = {
   list: listProcesses,
+  cwdProblem,
   holders: portHolders,
   serverPids: () => [process.pid, readLiveRecord()?.pid ?? 0].filter(Boolean),
   kill: (pid, signal) => process.kill(pid, signal),

@@ -8,15 +8,41 @@ const clean = (p: string) => path.resolve(p.replace(/ \(deleted\)$/, ""));
 export const inside = (p: string, root: string) =>
   p === root || p.startsWith(`${root}/`);
 
-// The root named as a whole path in a command line: followed by a slash, a
-// space or the end, never a longer folder name that merely starts with it.
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// Where a path in a command line may start and end. Globs and expansions
+// (* ? [ { $) are not an end: what precedes them is only part of a name.
+const BEFORE = `(?<=^|[\\s=:'"\`;&|()<>,])`;
+const AFTER = `(?=$|[/\\s'"\`;&|()<>,:=\\]}])`;
+// A folder as AgentOS names worktrees: <project>-<slug>, sometimes -<n>.
+const NAME = "[A-Za-z0-9][A-Za-z0-9._]*-(?:[A-Za-z0-9._-]*[A-Za-z0-9_-])?";
+
+// The root named as a whole path in a command line, never a longer folder
+// name that merely starts with it.
 export function mentions(command: string, root: string): boolean {
-  const esc = root.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`(^|[\\s=:'"])${esc}(?=$|[/\\s'":])`).test(command);
+  return new RegExp(`${BEFORE}${escape(root)}${AFTER}`).test(command);
 }
 
-export const ownedBy = (p: Proc, root: string): boolean =>
-  (p.cwd !== null && inside(clean(p.cwd), root)) || mentions(p.command, root);
+// The worktree folders under `root` that a command line names.
+export function namedWorktrees(command: string, root: string): string[] {
+  const re = new RegExp(`${BEFORE}${escape(root)}/(${NAME})${AFTER}`, "g");
+  return [...command.matchAll(re)].map((m) => m[1]);
+}
+
+// Its folder says whose a process is. The command line counts only for one
+// whose folder was read and isn't another worktree's, and names no other.
+export function ownedBy(p: Proc, root: string): boolean {
+  if (p.cwd === null) return false;
+  const cwd = clean(p.cwd);
+  if (inside(cwd, root)) return true;
+  if (!mentions(p.command, root)) return false;
+  const parent = path.dirname(root);
+  if (path.basename(parent) !== "worktrees") return true;
+  if (cwd !== parent && inside(cwd, parent)) return false;
+  return namedWorktrees(p.command, parent).every(
+    (name) => name === path.basename(root)
+  );
+}
 
 // A tmux client or server is never taken, whatever folder it sits in.
 const isTmux = (p: Proc) => /^(\S*\/)?tmux(:|\s|$)/.test(p.command);

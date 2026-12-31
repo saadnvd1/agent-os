@@ -44,11 +44,16 @@ systemd_word() {
     printf '%s' "$s"
 }
 
+# macOS keeps lsof and other system tools in the sbin folders.
+LAUNCHD_PATH="/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+# What plists written before had.
+LAUNCHD_PATH_NO_SBIN="/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin"
+
 # The server runs in the foreground as launchd's own process, so a crash is
 # restarted (a clean exit isn't), and terminals (tmux) and chat workers
 # outlive a restart, as KillMode=process does on Linux.
 render_launchd_plist() {
-    local script_path log_file
+    local script_path log_file search_path="${2:-$LAUNCHD_PATH}"
     script_path=$(xml_text "$1")
     log_file=$(xml_text "$LOG_FILE")
     cat << EOF
@@ -81,7 +86,7 @@ render_launchd_plist() {
     <key>EnvironmentVariables</key>
     <dict>
         <key>PATH</key>
-        <string>/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin</string>
+        <string>$search_path</string>
     </dict>
 </dict>
 </plist>
@@ -157,6 +162,14 @@ render_service() {
 
 service_script_path() { realpath "$0"; }
 
+# Whether the plist is one an earlier AgentOS wrote, byte for byte.
+launchd_plist_is_older() {
+    local content
+    content=$(cat "$1")
+    [[ "$content" == "$(render_launchd_plist "$2" "$LAUNCHD_PATH_NO_SBIN")" ||
+        "$content" == "$(render_launchd_plist_v1 "$2")" ]]
+}
+
 # absent | same | older | changed: the file on disk against what we'd write.
 service_file_state() {
     local path script_path
@@ -166,7 +179,7 @@ service_file_state() {
         echo absent
     elif [[ "$(cat "$path")" == "$(render_service "$script_path")" ]]; then
         echo same
-    elif [[ "$(service_kind)" == launchd && "$(cat "$path")" == "$(render_launchd_plist_v1 "$script_path")" ]]; then
+    elif [[ "$(service_kind)" == launchd ]] && launchd_plist_is_older "$path" "$script_path"; then
         echo older
     else
         echo changed

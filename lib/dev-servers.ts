@@ -4,6 +4,7 @@ import { promisify } from "util";
 import fs from "fs";
 import path from "path";
 import { db, queries, DevServer, DevServerType, DevServerStatus } from "./db";
+import { lsofBin } from "./lsof";
 
 const execFileAsync = promisify(execFile);
 
@@ -59,7 +60,7 @@ async function isPidRunning(pid: number): Promise<boolean> {
 // Check if a port is in use
 async function isPortInUse(port: number): Promise<boolean> {
   try {
-    const stdout = await run("lsof", ["-t", "-i", `:${Number(port)}`]);
+    const stdout = await run(lsofBin(), ["-t", "-i", `:${Number(port)}`]);
     return stdout.trim().length > 0;
   } catch {
     return false;
@@ -69,7 +70,7 @@ async function isPortInUse(port: number): Promise<boolean> {
 // Get PID using a port
 async function getPidOnPort(port: number): Promise<number | null> {
   try {
-    const stdout = await run("lsof", ["-t", "-i", `:${Number(port)}`]);
+    const stdout = await run(lsofBin(), ["-t", "-i", `:${Number(port)}`]);
     const pid = parseInt(stdout.trim().split("\n")[0], 10);
     return isNaN(pid) ? null : pid;
   } catch {
