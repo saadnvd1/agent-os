@@ -401,6 +401,16 @@ export interface UndoPreview {
 }
 
 // What a driver emits while a conversation runs.
+// A turn the account refused for its usage limit.
+export interface LimitRefusal {
+  scope: "all" | "opus" | "sonnet";
+  window: "five_hour" | "seven_day" | null;
+  // Epoch ms.
+  resetsAt: number | null;
+  // The agent is waiting it out itself, so its turn has to be stopped.
+  waiting?: boolean;
+}
+
 export type DriverEvent =
   | { type: "item"; item: ChatItem } // new or replaced item
   | { type: "delta"; id: string; text: string } // streamed text appended to an item
@@ -412,6 +422,7 @@ export type DriverEvent =
   | { type: "usage_start"; totals: UsageTotals } // the totals it started from
   | { type: "call_usage"; call: CallUsage } // one response's tokens
   | { type: "rate_limit"; info: unknown } // the CLI's limit reading
+  | ({ type: "limit_refused" } & LimitRefusal) // the worker's, never sent on
   | { type: "context"; context: ChatContext } // context window use
   | { type: "turn_start" } // the agent started a turn (maybe one nobody sent)
   | { type: "at_rest" } // it has run every message it was given

@@ -44,6 +44,9 @@ import {
 } from "../queued";
 import { GuestGate, isGuestDrive } from "./guest-gate";
 import { isHeld } from "../hold";
+import { AccountMover } from "./account-move";
+import { setMoving, setWaitSince } from "../../accounts/session-state";
+import { clearRefusals } from "../../accounts/refusals";
 import {
   recordCompaction,
   recordTurn,
@@ -157,8 +160,15 @@ export class ChatHost {
   // isn't at a boundary while it still holds one.
   private behind = 0;
   private restTimer?: NodeJS.Timeout;
-  // Background tasks seen running: one that ends is a notice the agent runs.
-  private runningTasks = new Set<string>();
+  // Background tasks seen running, by what they are: one that ends is a
+  // notice the agent runs.
+  private runningTasks = new Map<string, string>();
+  // Moving it to another Claude account (./account-move).
+  private mover: AccountMover;
+  // What the running turn has done, and the message it answers: what a
+  // refused turn's continue goes by.
+  private turnDidWork = false;
+  private turnMessage: ({ id: string } & SentBy) | null = null;
   // Tool-permission cards waiting on the reader (questions are not: they
   // need words), and the ones No approvals mode allowed.
   private waitingCards = new Map<string, string>();
@@ -291,6 +301,12 @@ export class ChatHost {
     });
     this.accountId = extras.accountId;
     this.accountName = extras.accountName;
+    this.mover = new AccountMover(session, this.accountId, () =>
+      this.retireIfDone()
+    );
+    // This process is the one a move was for.
+    setMoving(session.id, false);
+    setWaitSince(session.id, null);
     if (this.accountId)
       this.ledger(() =>
         recordAccountStart(session.id, extras.accountId!, "chat")
@@ -410,12 +426,17 @@ export class ChatHost {
             this.streaming.set(e.item.id, e.item);
           else this.streaming.delete(e.item.id);
           e.item = this.markAuto(e.item);
+          if (e.item.kind === "tool" || e.item.kind === "assistant")
+            this.turnDidWork = true;
           this.record(e.item);
           if (e.item.kind === "approval") this.allowWaiting();
           if (e.item.kind === "task" && !e.item.ambient) {
             if (e.item.status === "running")
-              this.runningTasks.add(e.item.taskId);
-            else if (this.runningTasks.delete(e.item.taskId)) this.behind++;
+              this.runningTasks.set(e.item.taskId, e.item.description);
+            else if (this.runningTasks.delete(e.item.taskId)) {
+              this.behind++;
+              if (this.state === "idle") this.checkAccount();
+            }
             this.retireIfDone();
           }
         } else if (e.type === "delta") {
@@ -449,7 +470,12 @@ export class ChatHost {
           this.ledger(() =>
             recordCall(e.call, sessionContext(this.session.id), "live")
           );
+        } else if (e.type === "limit_refused") {
+          this.mover.refuse(e);
+          // The agent would sit out the wait itself: the turn stops here.
+          if (e.waiting) void this.conversation.interrupt();
         } else if (e.type === "rate_limit") {
+          this.noteRoom(e.info);
           this.ledger(() =>
             recordReadings(
               parseRateLimit(e.info),
@@ -482,6 +508,7 @@ export class ChatHost {
           // short, so what's sent next isn't queued behind it.
           if (this.hardStopped()) void this.conversation.interrupt();
           this.turnsStarted++;
+          this.turnDidWork = false;
           this.gate.onTurnStart();
           this.turnStartedAt ??= Date.now();
           if (this.behind) this.behind--;
@@ -496,6 +523,7 @@ export class ChatHost {
             if (Date.now() - this.stoppedAt > AFTER_STOP_MS)
               this.stopping = null;
             this.currentTurn = null;
+            this.turnMessage = null;
             this.setState("running");
           }
         } else if (e.type === "compacting") {
@@ -527,6 +555,7 @@ export class ChatHost {
             // between: the server retires a stale worker the moment it
             // hears one, and would cut that turn off.
             this.state = "idle";
+            this.settleRefusal();
             // A plan-mode or access change on its way goes first.
             await this.modeChange.catch(() => {});
             // A send waiting on the same change may have started a turn
@@ -534,6 +563,7 @@ export class ChatHost {
             if (this.busy()) continue;
             // The compaction ran (or failed): its message is first in line.
             this.compacting = null;
+            this.checkAccount();
             if (this.sendQueued()) continue;
           }
           // A stopped turn can still settle an approval after it ended.
@@ -580,6 +610,64 @@ export class ChatHost {
 
   private busy(): boolean {
     return this.state === "running" || this.state === "waiting";
+  }
+
+  // Near its account's limit, between turns: whether to leave it.
+  private checkAccount(): void {
+    if (!this.closed)
+      this.mover.check(this.session.model, this.hasBackgroundWork);
+  }
+
+  // At a refused turn's end, move or hold, and queue the continue.
+  private settleRefusal(): void {
+    if (!this.mover.wasRefused || this.closed) return;
+    const sent = this.turnMessage;
+    try {
+      this.mover.settle({
+        model: this.session.model,
+        messageId: sent?.id ?? null,
+        didWork: this.turnDidWork,
+        noContinue: !!this.compacting || (!!sent && isGuestDrive(sent)),
+        background: () => [...this.runningTasks.values()],
+      });
+    } catch (error) {
+      // A throw here would end the worker's event loop.
+      console.error("[accounts] settling a refused turn failed:", error);
+      this.record({
+        id: `error-limit-${Date.now()}`,
+        kind: "error",
+        message:
+          "The account hit its usage limit and the session couldn't be moved. Send a message to try again.",
+        createdAt: Date.now(),
+      });
+      return;
+    }
+    if (sent && isGuestDrive(sent))
+      this.record({
+        id: `note-limit-${Date.now()}`,
+        kind: "note",
+        tone: "note",
+        text: "The guest's prompt stopped at the account's usage limit. It isn't retried: send it again if you still want it.",
+        createdAt: Date.now(),
+      });
+    this.emit({ type: "queue" });
+  }
+
+  // An answer showing room disproves an earlier refusal.
+  private noteRoom(info: unknown): void {
+    const i = info as { status?: string; rateLimitType?: string } | null;
+    if (!this.accountId || !i?.status?.startsWith("allowed")) return;
+    const type = i.rateLimitType;
+    this.ledger(() =>
+      clearRefusals(
+        this.accountId!,
+        type === "seven_day_opus"
+          ? "opus"
+          : type === "seven_day_sonnet"
+            ? "sonnet"
+            : "all"
+      )
+    );
   }
 
   // Sends the first queued message (or that one), if no turn is running or
@@ -641,6 +729,8 @@ export class ChatHost {
   ): void {
     this.sent.add(m.id);
     this.currentTurn = m.id;
+    this.turnMessage = m;
+    this.turnDidWork = false;
     this.hardStopAt = 0;
     // A message sent now stops the turn and is read next: nothing waits.
     const midTurn = this.busy() && !now;
@@ -736,6 +826,7 @@ export class ChatHost {
         // Sent just as a move took hold (lib/chat/hold): it waits
         // in the queue rather than start a turn the stop would cut short.
         // Or for the current worker that takes over from a retiring one.
+        if (!this.busy()) this.checkAccount();
         const held = isHeld(this.session.id);
         if (held || this.handingOver()) {
           try {
@@ -839,7 +930,9 @@ export class ChatHost {
         return;
       case "drain":
         await this.modeChange.catch(() => {});
+        if (!this.busy()) this.checkAccount();
         this.sendQueued();
+        this.retireIfDone();
         return;
       case "files":
         try {
@@ -980,13 +1073,16 @@ export class ChatHost {
       return;
     }
     const queued = listQueue(this.session.id).length > 0;
-    if (!queued && this.suggestion === null && !this.retireWaited) {
+    const waits = !this.retireWaited && !this.mover.leaving;
+    if (!queued && this.suggestion === null && waits) {
       this.retireTimer ??= setTimeout(() => {
         this.retireWaited = true;
         this.retireIfDone();
       }, RETIRE_SUGGESTION_WAIT_MS);
       return;
     }
+    // The server starts its successor at once (lib/chat/runner).
+    if (this.mover.leaving) setMoving(this.session.id, true);
     if (this.refreshAt) this.endConversation();
     // Retired cleanly (a crash sets nothing): the next worker says so.
     else
@@ -1173,7 +1269,10 @@ export class ChatHost {
   // queue for the next worker. While background work runs (it can run for
   // as long as a dev server does) the worker carries on as usual.
   private handingOver(): boolean {
-    return this.retiring && this.runningTasks.size === 0;
+    if (this.mover.forced) return true;
+    return (
+      (this.retiring || this.mover.leaving) && this.runningTasks.size === 0
+    );
   }
 
   // Subagents and commands still running in the agent (./idle).
@@ -1186,6 +1285,7 @@ export class ChatHost {
   close(): void {
     clearTimeout(this.retireTimer);
     clearTimeout(this.restTimer);
+    this.mover.dispose();
     this.closed = true;
     this.gate.close();
     this.setCompacting(false);

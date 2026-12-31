@@ -23,6 +23,7 @@ import { spendApproval, unspentApproval, voidApprovals } from "./ask-approvals";
 import { noApprovalsOn, recordAutoApproval } from "../approvals/no-approvals";
 import { isPaused } from "./pause";
 import { workspaceAccountId } from "../accounts/resolve";
+import { hasRoomElsewhere } from "../accounts/choose";
 import { readUsage, windowRefusal, type UsageState } from "./usage";
 import { owner } from "../owner";
 
@@ -113,10 +114,10 @@ export async function brakesOn(
       name: "starts",
       reason: `${starts} starts in the last hour, at the limit of ${ws.orch_max_starts_per_hour}`,
     });
-  const window = windowRefusal(
-    opts.usage ?? readUsage({ account: workspaceAccountId(ws.id) })
-  );
-  if (window) out.push({ name: "window", reason: window });
+  const home = workspaceAccountId(ws.id);
+  const window = windowRefusal(opts.usage ?? readUsage({ account: home }));
+  if (window && !hasRoomElsewhere(home))
+    out.push({ name: "window", reason: window });
   return out;
 }
 

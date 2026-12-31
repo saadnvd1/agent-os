@@ -86,6 +86,7 @@ import { GUEST_GATE_CAP, type WorkerEvent } from "./worker/protocol";
 import type { WorkerClient } from "./worker/client";
 import { DEMO_REFUSAL, demoMode } from "../security/demo";
 import { chatHold, chatRefusal } from "./hold";
+import { accountState } from "../accounts/session-state";
 import { getHost } from "../hosts";
 import { hostLink } from "../hosts/remote-api";
 import { ownerUi } from "../owner";
@@ -305,7 +306,11 @@ async function ensureLive(sessionId: string, spawn = true): Promise<Live> {
         }
         // It retired itself for a current worker, or ended its agent's
         // conversation at the context threshold: what it queued goes now.
-        if (live?.retireSent || refreshedAway(sessionId))
+        if (
+          live?.retireSent ||
+          refreshedAway(sessionId) ||
+          accountState(sessionId)?.moving
+        )
           resumed.delete(sessionId);
         // Its agent died mid-turn, with messages still queued, or with a
         // turn cut off. (One this server let go, it stopped on purpose.)
@@ -590,7 +595,7 @@ const refreshedAway = (sessionId: string) =>
 const RESUME_EVERY_MS = 60_000;
 const RESUME_WITHIN_MS = 60 * 60 * 1000;
 const resumed = new Map<string, number>();
-async function resumeQueue(sessionId: string): Promise<void> {
+async function resumeQueue(sessionId: string, rethrow = false): Promise<void> {
   if (
     !listQueue(sessionId).length ||
     holdsQueue(sessionId) ||
@@ -612,6 +617,7 @@ async function resumeQueue(sessionId: string): Promise<void> {
     const live = await ensureLive(sessionId);
     if (live.canQueue) live.worker.command({ type: "drain" });
   } catch (error) {
+    if (rethrow) throw error;
     console.error(
       `Not sending ${sessionId}'s queue:`,
       error instanceof Error ? error.message : error
@@ -977,9 +983,12 @@ export function stopChat(sessionId: string): void {
 
 // Lets go of a chat that was held (./hold): what was queued meanwhile is
 // sent now, by a fresh worker.
-export async function releaseChat(sessionId: string): Promise<void> {
+export async function releaseChat(
+  sessionId: string,
+  { rethrow = false } = {}
+): Promise<void> {
   resumed.delete(sessionId);
-  await resumeQueue(sessionId);
+  await resumeQueue(sessionId, rethrow);
 }
 
 export const chatCompacting = (sessionId: string): Compacting | null =>

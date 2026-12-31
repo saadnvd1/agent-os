@@ -103,7 +103,8 @@ it may do on its own, and the lines that always come back to you as asks.
 - **Brakes:** every start is refused, with the reason, while 4 sessions run in
   the workspace, after 6 starts in an hour (`orch_max_running` and
   `orch_max_starts_per_hour` on `workspaces`), or when a usage window of the
-  workspace's Claude account would run out before it resets, 5-hour or weekly.
+  workspace's Claude account would run out before it resets, 5-hour or weekly,
+  and no other account it may use has room.
   Only the windows the account currently reports count: one missing from its
   newest events is left out. Windows are sampled by AgentOS's own agents (every
   rate-limit event a chat worker sees is stored in `rate_limit_readings`, per

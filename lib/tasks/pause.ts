@@ -21,7 +21,7 @@ import { isRemoteHost } from "../hosts";
 import { chatState, chatStateNow, releaseChat, stopChat } from "../chat/runner";
 import { stopChatAtTurnEnd, stopChatTurn } from "../chat/stop";
 import { waitForExit } from "../chat/worker/client";
-import { isHeld } from "../chat/hold";
+import { isTaskHeld } from "../chat/hold";
 import { settingUp } from "../sessions/setup-progress";
 import { statusDetector } from "../status-detector";
 import { launchPending } from "./launch-gate";
@@ -103,7 +103,7 @@ function factsOf(s: Session): PauseFacts {
     isRemote: isRemoteHost(s.host_id) || !!s.peer_mirror,
     taskStatus: s.task_status ?? null,
     pauseState: s.pause_state ?? null,
-    held: isHeld(s.id),
+    held: isTaskHeld(s.id),
     merging: isMerging(s.id),
     settingUp: settingUp(s.id) || launchPending(s.id),
     chatWaiting: s.view === "chat" && chatState(s.id) === "waiting",

@@ -12,6 +12,19 @@ import { useRowContext } from "./RowContext";
 import { OverlapPill } from "@/components/Claims/OverlapPill";
 import { pauseSubtitle } from "@/lib/sidebar/paused";
 
+// Short: a row has room for little more than the time.
+const holdLine = (until?: number | null) => {
+  if (!until) return "waits for room";
+  const at = new Date(until);
+  // The day only when it isn't today: a weekly reset can be days off.
+  const today = at.toDateString() === new Date().toDateString();
+  return `waits till ${at.toLocaleString("en-US", {
+    ...(!today && { weekday: "short" }),
+    hour: "numeric",
+    minute: "2-digit",
+  })}`;
+};
+
 const ATTENTION = (part: string) => part === "paused" || /\basks?$/.test(part);
 
 // Under the title: the project (and its machine when it isn't this one),
@@ -47,6 +60,12 @@ export function RowSubtitle({
     return (
       <span className="text-muted-foreground/70 truncate text-xs">
         {ctx.workspaceNames.get(ws) ?? "Orchestrator"}
+        {session.account_hold && (
+          <span className="text-amber-600 dark:text-amber-400">
+            {" · "}
+            {holdLine(session.account_hold_until)}
+          </span>
+        )}
         {parts.map((part) => (
           <span
             key={part}
@@ -58,6 +77,9 @@ export function RowSubtitle({
             {part}
           </span>
         ))}
+        {!session.account_hold &&
+          session.account_name &&
+          ` · ${session.account_name}`}
       </span>
     );
   }
@@ -80,6 +102,12 @@ export function RowSubtitle({
               note: session.pause_note,
             })}
           </span>
+        </span>
+      )}
+      {session.account_hold && (
+        <span className="flex shrink-0 items-center gap-1 text-xs text-amber-600 dark:text-amber-400">
+          <Hourglass aria-hidden className="h-3 w-3 shrink-0" />
+          {holdLine(session.account_hold_until)}
         </span>
       )}
       {(session.waiting_on || session.waited_by) && (

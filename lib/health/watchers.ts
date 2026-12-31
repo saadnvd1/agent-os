@@ -9,6 +9,7 @@
 
 import os from "node:os";
 import { workspaceAccountId } from "../accounts/resolve";
+import { pickAccount } from "../accounts/choose";
 import { highestPct, readUsage } from "../orchestrator/usage";
 import type { ClaudeRunner } from "../orchestrator/claude-cli";
 import type { RunUsage } from "../usage/check-runs";
@@ -82,7 +83,13 @@ export interface WatchDeps {
 
 export function currentUsagePct(workspaceId: string | null): number | null {
   try {
-    return highestPct(readUsage({ account: workspaceAccountId(workspaceId) }));
+    // The account the watcher's run would take (lib/orchestrator/claude-cli).
+    const { accountId } = pickAccount(
+      workspaceAccountId(workspaceId),
+      null,
+      null
+    );
+    return highestPct(readUsage({ account: accountId }));
   } catch {
     return null;
   }

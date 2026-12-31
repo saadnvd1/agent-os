@@ -286,7 +286,17 @@ every device sees the same.
 If you pay for more than one Claude subscription, each workspace can run on its own. Add an account under **Settings → Claude accounts**, then pick it under **Settings → Workspaces → Claude account**. **Main** is the Claude sign-in on the computer AgentOS runs on, and every workspace starts there.
 
 - AgentOS stores only where the token is kept (a [tokenvault](https://github.com/saadnvd1/tokenvault) project and description), never the token. Make one with `claude setup-token`, signed in as that account.
-- New and restarted sessions use the workspace's account. Running ones keep theirs.
+- New and restarted sessions use the workspace's account, its home.
 - **Usage** shows each account's limits. Some accounts report a 5-hour and a weekly window, some only one.
-- Turning an account off stops new starts in its workspaces and holds their queued tasks. Nothing moves to another account by itself.
-- If a token can't be read, the session doesn't start and says why.
+- Turning an account off stops new starts in its workspaces and holds their queued tasks.
+- If a home account's token can't be read, the session doesn't start and says why.
+
+### Moving to another account
+
+With more than one account, a Claude chat whose account is nearly full (95%) carries on, with the same conversation, on one that has room. It is on unless you turn it off.
+
+- It moves only between turns, and waits up to 30 minutes for background work to finish first.
+- A turn refused for the limit moves and is told to carry on. Your message is never sent twice.
+- When no account has room, the session waits, says until when, and resumes by itself.
+- **Settings → Claude accounts** has a switch for all of it and one per account, and lists the accounts that filled up.
+- Running terminal sessions aren't moved; new ones start on an account with room.

@@ -1,7 +1,8 @@
 /**
  * Holding a chat still while something outside it works on its task: a
- * move to another machine (its row is 'moving'), or a timed pause
- * (lib/tasks/pause.ts). Both are facts in SQLite, so the worker
+ * move to another machine (its row is 'moving'), a timed pause
+ * (lib/tasks/pause.ts), or no Claude account with room for it
+ * (lib/accounts/session-state). All are facts in SQLite, so the worker
  * process sees the hold too: it neither starts what's queued (queued.ts) nor
  * a turn for a message sent meanwhile, which waits in the queue instead.
  *
@@ -11,20 +12,46 @@
  */
 
 import { db } from "../db";
+import { accountState } from "../accounts/session-state";
+import { clock } from "../orchestrator/usage";
 
 // The SQL form, for queries that take the session id as @sid.
-export const HELD_SQL = `(
+const TASK_HELD_SQL = `(
   EXISTS (SELECT 1 FROM session_rows WHERE id = @sid AND task_status = 'moving')
   OR EXISTS (SELECT 1 FROM session_rows WHERE id = @sid
              AND pause_state IN ('pausing', 'paused'))
 )`;
 
-export const isHeld = (sessionId: string): boolean =>
+// Also while its worker is leaving its account: the next one takes the queue.
+export const HELD_SQL = `(
+  ${TASK_HELD_SQL}
+  OR EXISTS (SELECT 1 FROM session_accounts WHERE session_id = @sid
+             AND (moving = 1 OR hold_kind IS NOT NULL))
+)`;
+
+const holds = (sql: string, sessionId: string): boolean =>
   !!(
-    db.prepare(`SELECT ${HELD_SQL} AS held`).get({ sid: sessionId }) as {
+    db.prepare(`SELECT ${sql} AS held`).get({ sid: sessionId }) as {
       held: number;
     }
   ).held;
+
+export const isHeld = (sessionId: string): boolean =>
+  holds(HELD_SQL, sessionId);
+
+// A move to another machine or a pause, not a wait for an account.
+export const isTaskHeld = (sessionId: string): boolean =>
+  holds(TASK_HELD_SQL, sessionId);
+
+/** Why it waits for a Claude account, or null. */
+export function accountHoldText(sessionId: string): string | null {
+  const state = accountState(sessionId);
+  if (!state?.holdKind) return null;
+  const when = state.holdUntil
+    ? `It resumes by itself at ${clock(state.holdUntil / 1000)}`
+    : "It resumes by itself once one has room";
+  return `${state.holdReason}. ${when}`;
+}
 
 // Moves in this process still gathering what's sent, by session.
 const g = globalThis as unknown as { __agentosChatCollecting?: Set<string> };
@@ -65,7 +92,7 @@ export function chatHold(sessionId: string): string | null {
     return row.paused_until
       ? "It's sent when the session resumes, with anything else held meanwhile"
       : "It's sent when the session is resumed, with anything else held meanwhile";
-  return null;
+  return accountHoldText(sessionId);
 }
 
 /**

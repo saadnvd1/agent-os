@@ -20,7 +20,8 @@ import {
   sessionProjectEnv,
   sessionRunningBrief,
 } from "../project-config/session";
-import { accountShell, sessionAccount } from "../accounts/resolve";
+import { launchAccount } from "../accounts/for-session";
+import { accountShell } from "../accounts/resolve";
 import { recordAccountStart } from "../accounts/starts";
 import { getSessionRow } from "../accounts/session";
 
@@ -113,7 +114,7 @@ export async function launchClaude(opts: {
   // Read in the pane's shell, like a provider's key, and only for Claude's
   // own models.
   const session = opts.provider ? null : getSessionRow(opts.sessionId);
-  const account = session ? sessionAccount(session) : null;
+  const account = session ? launchAccount(session) : null;
   const signIn = account ? accountShell(account) : "";
   const agent = `${UNSET_SERVER_ENV}export PATH=${shellQuote(AOS_BIN_DIR)}:"$HOME/.local/bin:$PATH"; ${routing.exportKey} ${signIn}${provider.command} ${flags} ${mcpFlags}${CLAUDE_STATUS_SETTINGS_FLAG} --append-system-prompt-file ${shellQuote(briefFile)} "$(cat ${shellQuote(promptFile)})"; exec "\${SHELL:-/bin/sh}" -l`;
   await execFileAsync(

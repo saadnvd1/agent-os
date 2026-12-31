@@ -6,6 +6,7 @@ import next from "next";
 import { WebSocketServer, WebSocket } from "ws";
 import { ensureBusBrief } from "./lib/agents/launch";
 import { reattachChats } from "./lib/chat/runner";
+import { startAccountTicker } from "./lib/accounts/ticker";
 import { setTurnEndHook } from "./lib/chat/registry";
 import { analystTurnEndHook, resumeAnalystLinks } from "./lib/analyst";
 import { serveChatSocket } from "./lib/chat/socket";
@@ -474,6 +475,8 @@ app.prepare().then(async () => {
   // Chat turns that kept running through a restart.
   void reattachChats().finally(() => {
     startPauseWatcher();
+    // Sessions held for a Claude account, from before the restart too.
+    startAccountTicker();
     // Digests a restart cut off, and turns that ended while it was down.
     void resumeAnalystLinks();
   });

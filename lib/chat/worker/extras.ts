@@ -1,7 +1,7 @@
 import type { Session } from "../../db";
 import type { ChatStartOptions } from "../driver";
 import { refreshSettings } from "../refresh";
-import { accountEnv, sessionAccount } from "../../accounts/resolve";
+import { accountForStart } from "../../accounts/for-session";
 import { MAIN_ACCOUNT } from "../../accounts/types";
 import { sessionProviderEnv } from "../../models/launch";
 import { childExtras } from "../../fork/extras";
@@ -55,11 +55,11 @@ export async function roleExtras(session: Session): Promise<RoleExtras> {
 // or another agent, never sees it.
 async function claudeAccount(session: Session) {
   if (session.agent_type !== "claude" || session.model_provider) return null;
-  const account = sessionAccount(session);
+  const { account, env } = await accountForStart(session);
   return {
     id: account.id,
     name: account.id === MAIN_ACCOUNT ? undefined : account.name,
-    env: await accountEnv(account),
+    env,
   };
 }
 

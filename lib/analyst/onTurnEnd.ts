@@ -1,4 +1,5 @@
 import type { ChatItem } from "../chat/events";
+import { accountPending } from "../accounts/session-state";
 import { lastItems } from "../chat/store";
 import { parseReview, REVIEW_FENCE } from "./parseReview";
 import { digestPrefix, pushDigest } from "./pushDigest";
@@ -113,7 +114,8 @@ export async function onTurnEnd(
   item: Extract<ChatItem, { kind: "turn_end" }>
 ): Promise<void> {
   const link = liveLinkFor(sessionId);
-  if (!link) return;
+  // Cut off at an account's limit: the turn that carries on ends it.
+  if (!link || accountPending(sessionId)) return;
   if (link.coderSessionId === sessionId) await onCoderTurnEnd(sessionId);
   else await onAnalystTurnEnd(sessionId, item);
 }

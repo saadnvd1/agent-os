@@ -548,6 +548,16 @@
         "anchor": "claude-accounts"
       },
       "added": "2026-12-31"
+    },
+    {
+      "id": "claude-account-spill-over",
+      "title": "Sessions move when an account fills up",
+      "body": "With a second Claude account added, a chat near its limit carries on there. Switches are under Settings, then Claude accounts.",
+      "guide": {
+        "file": "sessions",
+        "anchor": "moving-to-another-account"
+      },
+      "added": "2026-12-31"
     }
   ]
 }

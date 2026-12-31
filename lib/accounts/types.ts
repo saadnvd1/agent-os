@@ -13,6 +13,8 @@ export interface ClaudeAccount {
   name: string;
   secret: SecretRef | null;
   enabled: boolean;
+  // Sessions may move away from it when it fills, and others move to it.
+  spill: boolean;
 }
 
 // An account as the API returns it: the reference to its token only.
@@ -20,8 +22,27 @@ export interface AccountView {
   id: string;
   name: string;
   enabled: boolean;
+  spill: boolean;
   reference: string | null;
   project: string | null;
   desc: string | null;
   workspaces: { id: string; name: string }[];
+}
+
+// An account filling up, and the sessions it moved away or left holding.
+export interface AccountEvent {
+  id: number;
+  accountId: string;
+  account: string;
+  at: number;
+  resetsAt: number | null;
+  moved: number;
+  held: number;
+}
+
+export interface AccountsOverview {
+  accounts: AccountView[];
+  // Sessions move to another account when theirs is nearly full.
+  spill: boolean;
+  events: AccountEvent[];
 }

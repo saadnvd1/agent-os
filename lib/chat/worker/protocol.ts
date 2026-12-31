@@ -118,6 +118,7 @@ export type WorkerEvent =
           | "usage_start"
           | "call_usage"
           | "rate_limit"
+          | "limit_refused"
           | "suggestion"
           | "at_rest"
           | "compacting";

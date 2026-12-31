@@ -20,6 +20,7 @@ import {
 import { toChatContext, usageTotals } from "../context";
 import { cacheTtlMs } from "../stale";
 import { ClaudeMapper, toCommand, type ClaudeMessage } from "./claude-mapper";
+import { createLimitWatch } from "./claude-limit";
 import { SuggestionTrace } from "./suggestion-trace";
 import {
   redact,
@@ -277,6 +278,7 @@ export const claudeDriver: ChatDriver = {
       .catch(() => {});
 
     const agents = new Map<string, string>();
+    const limit = createLimitWatch();
     void (async () => {
       try {
         for await (const message of q) {
@@ -285,6 +287,7 @@ export const claudeDriver: ChatDriver = {
           planFile = writtenPlanFile(m) ?? planFile;
           trace.message(m);
           for (const e of usageEvents(m, agents)) out.push(e);
+          for (const e of limit(m)) out.push(e);
           for (const e of mapper.map(m)) out.push(e);
           if (m.type === "assistant" && !m.parent_tool_use_id)
             cacheTtl = cacheTtlMs(m.message?.usage?.cache_creation) ?? cacheTtl;

@@ -1,5 +1,6 @@
 import { inheritGroup } from "@/lib/session-groups/assignSessions";
 import { effectiveAutoApprove } from "@/lib/approvals/no-approvals";
+import { spillAccount } from "@/lib/accounts/for-session";
 import { accountEnv, sessionAccount } from "@/lib/accounts/resolve";
 import { ANTHROPIC } from "@/lib/models/roles";
 import { routedRun } from "@/lib/models/launch";
@@ -142,7 +143,7 @@ async function generateSummary(
   const routed = await routedRun("helper");
   const account =
     routed.provider === ANTHROPIC
-      ? await accountEnv(sessionAccount(session))
+      ? await accountEnv(spillAccount(sessionAccount(session), routed.model))
       : {};
   return new Promise((resolve, reject) => {
     const claude = spawn("claude", ["-p", prompt, "--model", routed.model], {

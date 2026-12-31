@@ -60,6 +60,9 @@ export interface Session {
   recipe_run?: string | null;
   // The Claude account its agent last started on; set when there are several.
   account_name?: string | null;
+  // In lists: why it waits for a Claude account, and until when (epoch ms).
+  account_hold?: string | null;
+  account_hold_until?: number | null;
   feature_piece?: string | null;
   // How the session is shown: a chat conversation or a terminal.
   view: "chat" | "terminal";

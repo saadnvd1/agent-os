@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { removeAccount, updateAccount } from "@/lib/accounts/store";
-import { accountViews } from "@/lib/accounts/view";
+import { accountsOverview } from "@/lib/accounts/view";
 import { requireLocalTrust } from "@/lib/security/route-guard";
 import { forgetPlanLimits } from "@/lib/usage/windows";
 
@@ -22,10 +22,10 @@ async function change(
     return NextResponse.json({ error: message }, { status: 400 });
   }
   forgetPlanLimits(id);
-  return NextResponse.json({ accounts: accountViews() });
+  return NextResponse.json(accountsOverview());
 }
 
-// PATCH /api/accounts/:id { name?, project?, desc?, enabled? }
+// PATCH /api/accounts/:id { name?, project?, desc?, enabled?, spill? }
 export async function PATCH(request: NextRequest, context: RouteParams) {
   return change(
     request,

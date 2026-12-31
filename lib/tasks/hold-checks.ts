@@ -10,6 +10,7 @@ import { getProject } from "../projects";
 import { isRemoteHost } from "../hosts";
 import { isPaused } from "../orchestrator/pause";
 import { brakesEnabled } from "../orchestrator/brakes";
+import { hasRoomElsewhere } from "../accounts/choose";
 import { accountOffReason, workspaceAccountId } from "../accounts/resolve";
 import { readUsage, windowRefusal } from "../orchestrator/usage";
 import { localView, machineCapabilities } from "../load/machines";
@@ -40,7 +41,9 @@ export function autoHolds(
   if (off) out.push({ code: "account", text: `Waiting: ${off}` });
   if (planOnly) return out;
   const window =
-    brakesEnabled() && claude
+    brakesEnabled() &&
+    claude &&
+    !hasRoomElsewhere(workspaceAccountId(workspaceId))
       ? windowRefusal(readUsage({ account: workspaceAccountId(workspaceId) }))
       : null;
   if (window) out.push({ code: "window", text: `Waiting: ${window}` });

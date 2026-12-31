@@ -4,6 +4,7 @@
  * read this.
  */
 
+import { accountPending } from "../accounts/session-state";
 import { groupNames } from "../session-groups/store";
 import { db, type Session } from "../db";
 import { statusDetector } from "../status-detector";
@@ -132,6 +133,12 @@ export async function statusOf(s: Session): Promise<{
     const status = peerStatus(s.host_id, s.id) ?? "running";
     return { status, activity: null, needsInput: status === "waiting" };
   }
+  if (s.view === "chat" && accountPending(s.id))
+    return {
+      status: "running",
+      activity: "waiting for a Claude account",
+      needsInput: false,
+    };
   if (s.view === "chat") {
     const state = chatState(s.id);
     const status: FactStatus =

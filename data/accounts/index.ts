@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { AccountView } from "@/lib/accounts/types";
+import type { AccountsOverview } from "@/lib/accounts/types";
 import { workspaceKeys } from "../workspaces";
 
 export const accountKeys = {
@@ -19,21 +19,27 @@ const send = (url: string, method: string, body?: object) =>
     body: body && JSON.stringify(body),
   });
 
-export function useAccountsQuery() {
+function useOverview<T>(select: (data: AccountsOverview) => T) {
   return useQuery({
     queryKey: accountKeys.all,
-    queryFn: async () =>
-      (await json<{ accounts: AccountView[] }>(await fetch("/api/accounts")))
-        .accounts,
+    queryFn: async () => json<AccountsOverview>(await fetch("/api/accounts")),
     staleTime: 30000,
+    select,
   });
 }
+
+const allAccounts = (data: AccountsOverview) => data.accounts;
+const spillState = ({ spill, events }: AccountsOverview) => ({ spill, events });
+
+export const useAccountsQuery = () => useOverview(allAccounts);
+export const useAccountSpillQuery = () => useOverview(spillState);
 
 export type AccountFields = {
   name?: string;
   project?: string;
   desc?: string;
   enabled?: boolean;
+  spill?: boolean;
 };
 
 export function useAccountMutations() {
@@ -65,5 +71,10 @@ export function useAccountMutations() {
         await send(`/api/accounts/${id}/check`, "POST")
       ),
   });
-  return { create, update, remove, check };
+  const setSpill = useMutation({
+    mutationFn: async (spill: boolean) =>
+      json(await send("/api/accounts", "PATCH", { spill })),
+    onSuccess,
+  });
+  return { create, update, remove, check, setSpill };
 }

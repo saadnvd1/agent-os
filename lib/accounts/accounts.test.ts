@@ -38,7 +38,9 @@ beforeEach(() => {
   db.exec(
     `UPDATE workspaces SET account_id = 'main';
      DELETE FROM claude_accounts WHERE id != 'main';
-     UPDATE claude_accounts SET enabled = 1;
+     UPDATE claude_accounts SET enabled = 1, spill = 1;
+     DELETE FROM account_refusals; DELETE FROM session_accounts;
+     DELETE FROM account_fills; DELETE FROM account_moves;
      DELETE FROM rate_limit_readings; DELETE FROM agent_starts;`
   );
 });
@@ -53,7 +55,13 @@ const assign = (workspaceId: string, account: ClaudeAccount) =>
 describe("the list of accounts", () => {
   it("starts with main, which has no token", () => {
     expect(listAccounts()).toEqual([
-      { id: MAIN_ACCOUNT, name: "Main", secret: null, enabled: true },
+      {
+        id: MAIN_ACCOUNT,
+        name: "Main",
+        secret: null,
+        enabled: true,
+        spill: true,
+      },
     ]);
   });
 
