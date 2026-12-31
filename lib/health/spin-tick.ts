@@ -33,6 +33,7 @@ import {
   type SpinSample,
 } from "./spin";
 import type { Trip } from "./types";
+import { lsofBin } from "../lsof";
 
 export interface SpinDeps {
   tasks: (now: number) => BgTask[];
@@ -114,7 +115,7 @@ export const realSpin: SpinDeps = {
       outputFile: t.outputFile ?? findOutputFile(t.taskId) ?? undefined,
     })),
   holders: async (files) =>
-    parseHolders(await run("lsof", ["-F", "pn", "--", ...files])),
+    parseHolders(await run(lsofBin(), ["-F", "pn", "--", ...files])),
   table: () => processTable(0),
   cpuSeconds,
   kill: (pid, signal) => process.kill(pid, signal),

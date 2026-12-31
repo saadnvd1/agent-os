@@ -4,25 +4,22 @@
 import fs from "fs";
 import path from "path";
 import { WORKTREES_DIR } from "../worktrees";
-import { inside, ownedBy, pickProcesses } from "./pick";
+import { inside, namedWorktrees, ownedBy, pickProcesses } from "./pick";
 import { realDeps, terminate, type StopDeps } from "./stop";
 import type { Proc, Stopped } from "./types";
 
 // The worktree folder (<root>/<name>) a process runs from, or null.
 function worktreeOf(p: Proc, root: string): string | null {
-  const hit = (s: string | null) => {
-    if (!s) return null;
-    const at = s.replace(/ \(deleted\)$/, "");
-    if (!inside(at, root) || at === root) return null;
+  if (p.cwd === null) return null;
+  const at = p.cwd.replace(/ \(deleted\)$/, "");
+  if (inside(at, root) && at !== root)
     return path.join(root, at.slice(root.length + 1).split("/")[0]);
-  };
-  const fromCwd = hit(p.cwd);
-  if (fromCwd) return fromCwd;
-  const m = new RegExp(
-    `${root.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/([^/\\s'":]+)`
-  ).exec(p.command);
-  return m ? path.join(root, m[1]) : null;
+  const [name] = namedWorktrees(p.command, root);
+  return name ? path.join(root, name) : null;
 }
+
+// The reason last logged, so a lasting fault is said once.
+let blind: string | null = null;
 
 export async function sweepStrayProcesses(
   deps: Partial<StopDeps> = {},
@@ -31,6 +28,15 @@ export async function sweepStrayProcesses(
 ): Promise<Stopped[]> {
   const d = { ...realDeps, ...deps };
   const procs = await d.list();
+  // With no folder to go by, a live shell looks like a leftover.
+  if (procs.every((p) => p.cwd === null)) {
+    const why = d.cwdProblem() ?? "no process folder could be read";
+    if (why !== blind)
+      console.warn(`[stray-processes] sweep stops nothing: ${why}`);
+    blind = why;
+    return [];
+  }
+  blind = null;
   const gone = new Set<string>();
   for (const p of procs) {
     const wt = worktreeOf(p, root);
@@ -42,6 +48,7 @@ export async function sweepStrayProcesses(
       procs,
       worktree: wt,
       serverPids: d.serverPids(),
+      orphansOnlyByText: true,
     });
     stopped.push(...(await terminate(picks, d)));
   }

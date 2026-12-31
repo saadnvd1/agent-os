@@ -30,6 +30,7 @@ import { quickWorktrees } from "./quick-store";
 import { shellRefusal, shellWarning, type ShellContext } from "./shell-guard";
 import { orchestratorFullAccess } from "./full-access";
 import { liveCheckout } from "../dev-instance/liveServer";
+import { lsofBin } from "../lsof";
 
 // The tools that write a file, and the argument naming it.
 export const WRITE_TOOLS: Record<string, string> = {
@@ -519,7 +520,7 @@ async function protectedPids(): Promise<Set<number>> {
       })
     );
   const [server, tmux] = await Promise.all([
-    pids("lsof", ["-ti", `tcp:${port}`, "-sTCP:LISTEN"]),
+    pids(lsofBin(), ["-ti", `tcp:${port}`, "-sTCP:LISTEN"]),
     pids("pgrep", ["-x", "tmux"]),
   ]);
   return new Set([...server, ...tmux, process.pid, process.ppid]);

@@ -3,6 +3,7 @@ import fs from "fs";
 import { promisify } from "util";
 import { windowsListeners } from "@/lib/windows-ports";
 import type { Listener } from "./types";
+import { lsofBin } from "../lsof";
 
 const execFileAsync = promisify(execFile);
 
@@ -60,7 +61,7 @@ export async function cwdsOf(pids: number[]): Promise<Map<number, string>> {
   }
   try {
     const { stdout } = await execFileAsync(
-      "lsof",
+      lsofBin(),
       ["-a", "-d", "cwd", "-p", pids.join(","), "-Fpn"],
       { timeout: 5000 }
     );
@@ -74,7 +75,7 @@ export async function cwdsOf(pids: number[]): Promise<Map<number, string>> {
 async function lsofListeners(): Promise<Listener[] | null> {
   try {
     const { stdout } = await execFileAsync(
-      "lsof",
+      lsofBin(),
       ["-nP", "-iTCP", "-sTCP:LISTEN", "-F", "pcn"],
       { timeout: 5000, maxBuffer: 8 << 20 }
     );

@@ -12,6 +12,7 @@ import { promisify } from "util";
 import { agentOsHome, liveCheckout } from "../dev-instance/liveServer";
 import { probeAgents, type AgentProbe } from "../agents/probe";
 import { getAllProviderDefinitions } from "../providers/registry";
+import { lsofBin } from "../lsof";
 
 // The oldest Node major AgentOS runs on; scripts/lib/prerequisites.sh must agree
 // (lib/doctor/drift.test.ts fails when they don't).
@@ -135,9 +136,13 @@ export function checkNode(version: string): DoctorCheck {
 async function checkTool(tool: Tool, exec: ExecFn): Promise<DoctorCheck> {
   const base = { id: tool.id, label: tool.label };
   try {
-    const { stdout, stderr } = await exec(tool.bin, tool.args, {
-      timeout: TOOL_MS,
-    });
+    const { stdout, stderr } = await exec(
+      tool.id === "lsof" ? lsofBin() : tool.bin,
+      tool.args,
+      {
+        timeout: TOOL_MS,
+      }
+    );
     return {
       ...base,
       status: "ok",

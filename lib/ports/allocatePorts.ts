@@ -13,6 +13,7 @@ import {
   reservedPorts,
   sweepReservations,
 } from "./reservations";
+import { lsofBin } from "../lsof";
 
 const execFileAsync = promisify(execFile);
 
@@ -25,7 +26,7 @@ export async function isPortInUse(port: number): Promise<boolean> {
   if ((await windowsListeningPorts())?.has(port)) return true;
   try {
     const { stdout } = await execFileAsync(
-      "lsof",
+      lsofBin(),
       ["-nP", `-iTCP:${port}`, "-sTCP:LISTEN", "-t"],
       { timeout: 5000 }
     );

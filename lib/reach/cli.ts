@@ -5,6 +5,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { runCheckCli } from "./check-cli";
+import { lsofBin } from "../lsof";
 
 const [port, ...args] = process.argv.slice(2);
 const p = Number(port) || 3011;
@@ -21,7 +22,7 @@ runCheckCli(args, {
   holder: () =>
     new Promise((resolve) =>
       execFile(
-        "lsof",
+        lsofBin(),
         ["-nP", `-iTCP:${p}`, "-sTCP:LISTEN", "-Fc"],
         { timeout: 3000 },
         (_err, stdout) =>

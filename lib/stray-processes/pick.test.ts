@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { lsofCwds } from "./list";
 import { pickProcesses } from "./pick";
 import { sweepStrayProcesses } from "./sweep";
 import { stopWorktreeProcesses } from "./stop";
@@ -139,5 +140,154 @@ describe("the sweep", () => {
     expect(kill).toHaveBeenCalledWith(-200, "SIGTERM");
     expect(kill).not.toHaveBeenCalledWith(-300, expect.anything());
     expect(kill).not.toHaveBeenCalledWith(-10, expect.anything());
+  });
+});
+
+describe("the sweep leaves live work alone", () => {
+  const root = "/home/u/.agent-os/worktrees";
+  const live = `${root}/app-live`;
+  const sweep = async (list: Proc[], why: string | null = null) => {
+    const kill = vi.fn();
+    const stopped = await sweepStrayProcesses(
+      {
+        list: async () => list,
+        cwdProblem: () => why,
+        serverPids: () => [10],
+        kill,
+        alive: () => false,
+        graceMs: 0,
+      },
+      root,
+      (w) => w === live
+    );
+    return { kill, stopped: stopped.map((s) => s.pid) };
+  };
+
+  it.each([
+    `bash -c cd ${live}; npm test`,
+    `bash -c cd ${live}&& npm test`,
+    `bash -c cd ${live}|cat`,
+    `bash -c (cd ${live}) >log`,
+    `bash -c cd "${live}"; x=\`ls ${live}\``,
+    `bash -c cd '${live}',${live}<in`,
+    `bash -c ls ${root}/app-* ${root}/app-$X ${root}/app-{a,b}`,
+    `bash -c ls ${root}/app-li?e ${root}/app-[l]ive`,
+  ])("leaves %s", async (command) => {
+    for (const cwd of ["/", live, null]) {
+      const { stopped } = await sweep([p(1), p(300, { command, cwd })]);
+      expect(stopped).toEqual([]);
+    }
+  });
+
+  it.each([";", "&&", "|", ")", '"', "'", "`", ">", ",", ""])(
+    "still sweeps a removed worktree named before %j",
+    async (end) => {
+      const command = `bash -c cd ${root}/app-dead${end} npm test`;
+      const { stopped } = await sweep([p(300, { command })]);
+      expect(stopped).toEqual([300]);
+    }
+  );
+
+  const session = [
+    p(20, { command: "tmux new-session" }),
+    p(21, { ppid: 20, command: "claude", cwd: "/home/u/repo" }),
+  ];
+
+  it.each([
+    `bash -c git worktree remove ${root}/app-dead && npm run long`,
+    `bash -c until test -f ${root}/app-dead/done; do sleep 1; done`,
+    `bash -c git worktree add ${root}/app-new`,
+  ])("leaves a live session's %s", async (command) => {
+    const shell = p(300, { ppid: 21, command, cwd: "/home/u/repo" });
+    const { kill } = await sweep([...session, shell]);
+    expect(kill).not.toHaveBeenCalled();
+  });
+
+  it("leaves a text match whose parent can't be seen", async () => {
+    const command = `node ${root}/app-dead/x.js`;
+    const { stopped } = await sweep([p(1), p(300, { command, ppid: 999 })]);
+    expect(stopped).toEqual([]);
+  });
+
+  it("stops an orphan and its child, under init or a user's systemd", async () => {
+    const command = `node ${root}/app-dead/x.js`;
+    for (const ppid of [1, 40]) {
+      const { stopped } = await sweep([
+        p(40, { command: "/usr/lib/systemd/systemd --user" }),
+        p(300, { command, ppid }),
+        p(301, { command, ppid: 300, pgid: 300 }),
+      ]);
+      expect(stopped).toEqual([300, 301]);
+    }
+  });
+
+  it("spares the group an orphan shares with a live process", async () => {
+    const { kill } = await sweep([
+      ...session,
+      p(300, { command: `node ${root}/app-dead/x.js`, pgid: 310 }),
+      p(310, { ppid: 21, command: "npm run long", pgid: 310 }),
+    ]);
+    expect(kill.mock.calls).toEqual([[300, "SIGTERM"]]);
+  });
+
+  it("never goes by the command of a process with no readable folder", async () => {
+    const command = `node ${root}/app-dead/x.js`;
+    const { stopped } = await sweep([p(1), p(300, { command, cwd: null })]);
+    expect(stopped).toEqual([]);
+  });
+
+  it("stops nothing without folders, and says why once", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const list = [
+      p(300, { command: `bash -c cd ${root}/app-dead; x`, cwd: null }),
+    ];
+    for (let i = 0; i < 3; i++) {
+      const { kill } = await sweep(list, "lsof isn't installed");
+      expect(kill).not.toHaveBeenCalled();
+    }
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][0]).toContain("lsof isn't installed");
+    warn.mockRestore();
+  });
+
+  it("removing a worktree spares its namesakes and other worktrees", () => {
+    const foo = `${root}/app-foo`;
+    const bar = `${root}/app-foo-bar`;
+    const got = pickProcesses({
+      worktree: foo,
+      serverPids: [10],
+      procs: [
+        p(1, { command: `vite ${bar}/x`, cwd: bar }),
+        p(2, { command: `node ${bar}/s.js --ref ${foo}` }),
+        p(3, { command: `tail -f ${foo}/log`, cwd: `${root}/app-other` }),
+        p(4, { command: `cd ${bar}; ls` }),
+        p(5, { command: `node ${foo}/x.js`, cwd: null }),
+        p(6, { command: `bash -c cd ${foo}; vite` }),
+      ],
+    });
+    expect(ids(got)).toEqual([6]);
+  });
+});
+
+describe("reading folders", () => {
+  const fails = (e: object) => async () => {
+    throw Object.assign(new Error("x"), e);
+  };
+  const out = "p12\nn/a/b\n";
+
+  it("uses what lsof printed before exiting non-zero", async () => {
+    const got = await lsofCwds(fails({ code: 1, stdout: out }));
+    expect(got).toEqual({ cwds: new Map([[12, "/a/b"]]), problem: null });
+  });
+
+  it.each([
+    [fails({ code: "ENOENT" }), "isn't installed"],
+    [fails({ killed: true, stdout: out }), "timed out"],
+    [fails({ code: 1, stdout: "" }), "failed"],
+    [async () => ({ stdout: "" }), "no folders"],
+  ])("reports why there are none", async (exec, why) => {
+    const got = await lsofCwds(exec);
+    expect(got.cwds.size).toBe(0);
+    expect(got.problem).toContain(why);
   });
 });

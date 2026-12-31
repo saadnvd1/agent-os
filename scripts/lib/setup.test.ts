@@ -167,7 +167,7 @@ const PLIST = (
     <key>EnvironmentVariables</key>
     <dict>
         <key>PATH</key>
-        <string>/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin</string>
+        <string>/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
     </dict>
 </dict>
 </plist>
@@ -299,6 +299,21 @@ describe("the service file", () => {
     expect(run("service_reconcile keep").stdout.trim()).toBe("updated");
     expect(readFileSync(plist(), "utf8")).toContain(
       "<string>start-foreground</string>"
+    );
+  });
+
+  it("reconcile: the plist without the sbin folders is ours too", () => {
+    mkdirSync(join(dir, "Library/LaunchAgents"), { recursive: true });
+    run("service_reconcile");
+    const before = readFileSync(plist(), "utf8").replace(
+      ":/usr/sbin:/sbin",
+      ""
+    );
+    writeFileSync(plist(), before);
+    expect(run("service_file_state").stdout.trim()).toBe("older");
+    expect(run("service_reconcile keep").stdout.trim()).toBe("updated");
+    expect(readFileSync(plist(), "utf8")).toContain(
+      ":/usr/sbin:/sbin</string>"
     );
   });
 

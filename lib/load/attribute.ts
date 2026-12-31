@@ -3,12 +3,12 @@
 // init), to the session whose worktree it runs in. What's left is grouped by
 // name so the orchestrator can tell its tasks from everything else.
 import { execFile } from "child_process";
-import { existsSync } from "fs";
 import { readlink } from "fs/promises";
 import path from "path";
 import type { ProcRow } from "../process-table";
 import { workerTmuxName } from "../chat/worker/protocol";
 import { claimTrees, type Usage } from "./usage";
+import { lsofBin } from "../lsof";
 
 // A row shows its usage, and a group is listed, from here up.
 export const BUSY_CORES = 0.5;
@@ -126,8 +126,6 @@ export function parseLsofCwd(out: string): Map<number, string> {
   return cwds;
 }
 
-const LSOF = ["/usr/sbin/lsof", "/usr/bin/lsof"].find((p) => existsSync(p));
-
 export async function readCwds(pids: number[]): Promise<Map<number, string>> {
   const cwds = new Map<number, string>();
   if (!pids.length) return cwds;
@@ -144,7 +142,7 @@ export async function readCwds(pids: number[]): Promise<Map<number, string>> {
   }
   return new Promise((resolve) =>
     execFile(
-      LSOF ?? "lsof",
+      lsofBin(),
       ["-a", "-d", "cwd", "-Fpn", "-p", pids.join(",")],
       { timeout: 2000, maxBuffer: 1 << 20 },
       // lsof exits 1 when some pids are gone but still prints the rest.
