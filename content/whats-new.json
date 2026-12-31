@@ -2335,6 +2335,14 @@
       "area": "AgentOS",
       "text": "Work you send to another of your computers now runs on the same Claude account you use for it here.",
       "url": "https://github.com/saadnvd1/agent-os/pull/673"
+    },
+    {
+      "id": 674,
+      "date": "2026-12-31",
+      "kind": "fixed",
+      "area": "AgentOS",
+      "text": "Background jobs are no longer stopped by mistake while their task is still around.",
+      "url": "https://github.com/saadnvd1/agent-os/pull/674"
     }
   ]
 }
