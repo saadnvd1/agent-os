@@ -8,7 +8,8 @@
  */
 
 import os from "node:os";
-import { readUsage } from "../orchestrator/usage";
+import { workspaceAccountId } from "../accounts/resolve";
+import { highestPct, readUsage } from "../orchestrator/usage";
 import type { ClaudeRunner } from "../orchestrator/claude-cli";
 import type { RunUsage } from "../usage/check-runs";
 import type { HealthConfig } from "./config";
@@ -75,14 +76,13 @@ export function readVerdict(raw: unknown): Verdict | null {
 
 export interface WatchDeps {
   run: ClaudeRunner;
-  // Percent of the 5-hour usage window used, or null when unknown.
-  usagePct: () => number | null;
+  // Percent of the account's fullest usage window, or null when unknown.
+  usagePct: (workspaceId: string | null) => number | null;
 }
 
-export function currentUsagePct(): number | null {
+export function currentUsagePct(workspaceId: string | null): number | null {
   try {
-    const state = readUsage();
-    return "window" in state && state.window ? state.window.pct : null;
+    return highestPct(readUsage({ account: workspaceAccountId(workspaceId) }));
   } catch {
     return null;
   }
@@ -105,9 +105,13 @@ export const unjudged = (row: AnomalyRow, why: string): Verdict => ({
   probe: null,
 });
 
-export function brake(c: HealthConfig, deps: WatchDeps): string | null {
+export function brake(
+  c: HealthConfig,
+  deps: WatchDeps,
+  workspaceId: string | null = null
+): string | null {
   if (c.watchersOn < 1) return "watchers are off";
-  const pct = deps.usagePct();
+  const pct = deps.usagePct(workspaceId);
   // readUsage only reports a window while its sample is fresh, so no number
   // means no fresh reading: don't spend tokens blind.
   if (pct === null) return "no fresh usage reading";
@@ -138,7 +142,7 @@ export async function wake(
   c: HealthConfig,
   deps: WatchDeps
 ): Promise<WakeResult> {
-  const stop = brake(c, deps);
+  const stop = brake(c, deps, row.workspace_id);
   if (stop) return { verdict: unjudged(row, stop), tokens: null };
   const total = { input: 0, output: 0 };
   const ask = async (extra: string | null) =>

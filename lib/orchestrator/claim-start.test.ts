@@ -29,7 +29,7 @@ vi.mock("@/lib/tasks", async (importOriginal) => ({
 }));
 vi.mock("./usage", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./usage")>()),
-  readUsage: () => ({ window: null }),
+  readUsage: () => ({ windows: [] }),
 }));
 
 const { db } = await import("@/lib/db");

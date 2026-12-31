@@ -76,6 +76,7 @@ export { chatActivity } from "./activity";
 import { chatDriverFor } from "./drivers";
 import {
   connectWorker,
+  StartRefused,
   removeStaleSocket,
   runningWorkers,
   waitForExit,
@@ -318,7 +319,24 @@ async function ensureLive(sessionId: string, spawn = true): Promise<Live> {
     };
     // No worker running: its agent ended, and with it every job it ran.
     const hadWorker = runningWorkers().includes(sessionId);
-    let { client, hello } = await connectWorker(sessionId, spawn, handlers);
+    let { client, hello } = await connectWorker(
+      sessionId,
+      spawn,
+      handlers
+    ).catch((error: unknown) => {
+      // Whoever opens the chat later sees why nothing ran.
+      if (error instanceof StartRefused) {
+        const item: ChatItem = {
+          id: `error-start-${Date.now()}`,
+          kind: "error",
+          message: error.message,
+          createdAt: Date.now(),
+        };
+        saveItem(sessionId, item);
+        emit(sessionId, { type: "item", item });
+      }
+      throw error;
+    });
     if (!hadWorker) emitEnded(sessionId, undefined, endRunningTasks(sessionId));
     emitEnded(sessionId, undefined, endOrphanedTasks(sessionId));
     let activity = restoreActivity(sessionId, hello.state);

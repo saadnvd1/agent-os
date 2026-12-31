@@ -14,8 +14,12 @@ export function isClaudeAuthFailure(text: string | undefined): boolean {
 }
 
 // The fix first, the CLI's text kept as detail. Anything else is untouched.
-export function claudeAuthMessage(raw: string): string {
+// `account` names a session on a token of its own (lib/accounts): signing
+// this machine in again wouldn't help it.
+export function claudeAuthMessage(raw: string, account?: string): string {
   if (!isClaudeAuthFailure(raw)) return raw;
+  if (account)
+    return `The token for the Claude account "${account}" was refused. Replace it in your secrets store, then retry.\n\n${raw.trim()}`;
   return `Claude is signed out. Run \`claude auth login\` in a terminal on the machine AgentOS runs on, then retry.\n\n${raw.trim()}`;
 }
 

@@ -14,9 +14,11 @@ const BAR = {
 export function WindowCard({
   label,
   window: w,
+  missing = "Not sampled",
 }: {
   label: string;
   window: WindowView | null | undefined;
+  missing?: string;
 }) {
   const level = w ? meterLevel(w.pct) : "ok";
   const stale = !!w?.stale;
@@ -33,19 +35,21 @@ export function WindowCard({
           {w ? `${w.estimated ? "~" : ""}${w.pct}%` : "–"}
         </span>
       </div>
-      <div className="bg-foreground/10 h-1.5 overflow-hidden rounded-full">
-        <div
-          className={cn(
-            "h-full rounded-full",
-            stale ? "bg-foreground/30" : BAR[level]
-          )}
-          style={{ width: `${Math.min(w?.pct ?? 0, 100)}%` }}
-        />
-      </div>
+      {w && (
+        <div className="bg-foreground/10 h-1.5 overflow-hidden rounded-full">
+          <div
+            className={cn(
+              "h-full rounded-full",
+              stale ? "bg-foreground/30" : BAR[level]
+            )}
+            style={{ width: `${Math.min(w?.pct ?? 0, 100)}%` }}
+          />
+        </div>
+      )}
       <p className="text-muted-foreground text-[11px]">
         {w?.estimated && "Estimate from recorded usage · "}
         {!w
-          ? "Not sampled"
+          ? missing
           : w.stale
             ? `Last seen ${w.ageSec !== undefined ? `${formatDuration(w.ageSec)} ago` : "a while ago"}${w.resetsIn !== null ? ` · resets in ${formatDuration(w.resetsIn)}` : ""}`
             : w.capsIn

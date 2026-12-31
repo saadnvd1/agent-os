@@ -107,13 +107,19 @@ export function RowSubtitle({
           </span>
         </span>
       )}
-      {(project || detail || usage || session.placed_note || groupName) && (
+      {(project ||
+        detail ||
+        usage ||
+        session.account_name ||
+        session.placed_note ||
+        groupName) && (
         <span className="text-muted-foreground/70 min-w-0 truncate text-xs">
           {[
             usage && usageLabel(usage),
             detail?.slice(0, 200),
             session.placed_note,
             project,
+            session.account_name,
             groupName,
           ]
             .filter(Boolean)

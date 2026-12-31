@@ -58,6 +58,8 @@ export interface Session {
   // JSON, in lists: the recipe run this session is ({id, name, seq}), and the
   // feature piece it builds ({feature, name, position, total}).
   recipe_run?: string | null;
+  // The Claude account its agent last started on; set when there are several.
+  account_name?: string | null;
   feature_piece?: string | null;
   // How the session is shown: a chat conversation or a terminal.
   view: "chat" | "terminal";
@@ -311,6 +313,8 @@ export interface Workspace {
   // Its orchestrator's shell and file writes aren't checked, and it may merge
   // directly (orchestrator/full-access.ts).
   orch_full_access: boolean;
+  // The Claude account its agents start on (lib/accounts).
+  account_id: string;
   created_at: string;
 }
 

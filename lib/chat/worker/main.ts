@@ -58,7 +58,18 @@ async function main(sessionId: string) {
     for (const c of clients) c.write(line);
   };
 
-  const extras = await (await import("./extras")).roleExtras(session);
+  // A start that can't happen (its account's token, its provider's key) says
+  // why, so whoever asked for the session sees more than a dead worker.
+  const extras = await (
+    await import("./extras")
+  )
+    .roleExtras(session)
+    .catch(async (error: unknown) => {
+      const { writeStartError } = await import("./start-error");
+      writeStartError(sessionId, error);
+      console.error("Chat worker didn't start:", error);
+      process.exit(1);
+    });
 
   // Unset while the host is being built, which can already emit.
   let idle: ReturnType<typeof idleExit> | undefined = undefined;

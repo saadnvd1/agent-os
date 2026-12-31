@@ -1,5 +1,7 @@
 import { inheritGroup } from "@/lib/session-groups/assignSessions";
 import { effectiveAutoApprove } from "@/lib/approvals/no-approvals";
+import { accountEnv, sessionAccount } from "@/lib/accounts/resolve";
+import { ANTHROPIC } from "@/lib/models/roles";
 import { routedRun } from "@/lib/models/launch";
 import { NextRequest, NextResponse } from "next/server";
 import { isRemoteHost } from "@/lib/hosts";
@@ -131,13 +133,20 @@ async function getTmuxCwd(sessionName: string): Promise<string | null> {
 }
 
 // Generate summary using Claude CLI with stdin
-async function generateSummary(conversation: string): Promise<string> {
+async function generateSummary(
+  conversation: string,
+  session: Session
+): Promise<string> {
   const prompt = `Summarize this Claude Code conversation in under 300 words. Focus on: what was built, key files changed, current state, and any pending work. Be specific.`;
 
   const routed = await routedRun("helper");
+  const account =
+    routed.provider === ANTHROPIC
+      ? await accountEnv(sessionAccount(session))
+      : {};
   return new Promise((resolve, reject) => {
     const claude = spawn("claude", ["-p", prompt, "--model", routed.model], {
-      env: { ...sessionBaseEnv(), ...routed.env },
+      env: { ...sessionBaseEnv(), ...routed.env, ...account },
       stdio: ["pipe", "pipe", "pipe"],
     });
 
@@ -280,7 +289,7 @@ export async function POST(
     }
 
     // Generate summary
-    const summary = await generateSummary(conversation);
+    const summary = await generateSummary(conversation, session);
 
     // Create a new session with the summary as context
     let newSession: Session | null = null;

@@ -14,7 +14,7 @@ import { useSettingsWorkspace } from "./useSettingsWorkspace";
 
 // What every workspace's page has, for the search box to find.
 const SHARED_ROWS =
-  "tasks at a time limit operating mode orchestrator full access wake ci failures reviews models hq folder session logs rules mcp servers projects production fast merge tier";
+  "tasks at a time limit operating mode orchestrator full access wake ci failures reviews models hq folder session logs rules mcp servers projects production fast merge tier claude account subscription";
 
 // Settings > Workspaces: one workspace's settings at a time.
 export function WorkspaceSettings() {

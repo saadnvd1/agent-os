@@ -36,7 +36,9 @@ export function sessionListColumns(_db: Database.Database, alias = ""): string {
   // The recipe run or feature piece a session is, as JSON, for its row's chip.
   const recipe = `(SELECT json_object('id', r.id, 'name', r.name, 'seq', rr.seq, 'status', rr.status) FROM recipe_runs rr JOIN recipes r ON r.id = rr.recipe_id WHERE rr.session_id = ${alias || "session_rows"}.id)`;
   const piece = `(SELECT json_object('feature', f.id, 'name', f.name, 'position', fp.position, 'total', (SELECT COUNT(*) FROM feature_pieces WHERE feature_id = f.id AND status != 'dropped')) FROM feature_pieces fp JOIN features f ON f.id = fp.feature_id WHERE fp.session_id = ${alias || "session_rows"}.id)`;
-  return `${list}, (${prefix}task_brief IS NOT NULL AND ${prefix}task_brief != '') AS has_brief, (${prefix}task_prompt IS NOT NULL AND ${prefix}task_prompt != '') AS has_prompt, substr(${prefix}task_prompt, 1, 80) AS task_prompt, ${recipe} AS recipe_run, ${piece} AS feature_piece`;
+  // The Claude account its agent last started on, once there's more than one.
+  const account = `(SELECT a.name FROM agent_starts s JOIN claude_accounts a ON a.id = s.account_id WHERE s.session_id = ${alias || "session_rows"}.id AND (SELECT COUNT(*) FROM claude_accounts) > 1 ORDER BY s.id DESC LIMIT 1)`;
+  return `${list}, ${account} AS account_name, (${prefix}task_brief IS NOT NULL AND ${prefix}task_brief != '') AS has_brief, (${prefix}task_prompt IS NOT NULL AND ${prefix}task_prompt != '') AS has_prompt, substr(${prefix}task_prompt, 1, 80) AS task_prompt, ${recipe} AS recipe_run, ${piece} AS feature_piece`;
 }
 
 export const queries = {

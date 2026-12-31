@@ -10,6 +10,7 @@
 
 import { spawn } from "child_process";
 import { runUsageOf, type RunUsage } from "../usage/check-runs";
+import { accountEnv, workspaceAccount } from "../accounts/resolve";
 import { routedRun } from "../models/launch";
 import type { ModelRole } from "../models/roles";
 import { redact } from "../models/secrets";
@@ -104,10 +105,20 @@ export const runClaude: ClaudeRunner = async (run) => {
     run.role && !run.model
       ? await routedRun(run.role, { workspaceId: run.workspaceId })
       : null;
+  const provider = routed?.provider ?? "anthropic";
+  // The workspace's Claude account, unless another provider runs it. It
+  // failing fails the run: never another account's quota.
+  const account =
+    provider === "anthropic" ? workspaceAccount(run.workspaceId ?? null) : null;
   const result = await execClaude(
     { ...run, model: run.model ?? routed?.model },
-    { ...checkEnv(), ...routed?.env },
-    routed?.provider ?? "anthropic"
+    {
+      ...checkEnv(),
+      ...routed?.env,
+      ...(account && (await accountEnv(account))),
+    },
+    provider,
+    account?.id
   );
   return result.structured_output;
 };
@@ -115,7 +126,8 @@ export const runClaude: ClaudeRunner = async (run) => {
 function execClaude(
   run: ClaudeRun,
   env: NodeJS.ProcessEnv,
-  provider: string
+  provider: string,
+  accountId?: string
 ): Promise<ClaudeResult> {
   return new Promise((resolve, reject) => {
     const child = spawn("claude", claudeArgs(run), {
@@ -143,7 +155,7 @@ function execClaude(
       try {
         const result = JSON.parse(out) as ClaudeResult;
         const usage = runUsageOf(result);
-        if (usage) run.onUsage?.({ ...usage, provider });
+        if (usage) run.onUsage?.({ ...usage, provider, accountId });
         if (result.is_error || result.structured_output === undefined)
           throw new Error(result.result || "No answer");
         resolve(result);

@@ -405,6 +405,8 @@ describe("chat tasks, where they differ from terminal ones", () => {
       name: "plain",
       view: "chat",
     });
-    expect(await roleExtras(row(plain))).toEqual({});
+    expect(await roleExtras(row(plain))).toEqual({
+      accountId: "main",
+    });
   });
 });

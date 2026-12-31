@@ -82,7 +82,7 @@ export async function startRow(
     return "failed";
   }
   if (!opts.force) {
-    const held = autoHold(workspaceId, !!r.plan_only);
+    const held = autoHold(workspaceId, !!r.plan_only, r.agent_type);
     if (held) {
       if (r.note !== held.text)
         patch(r.id, { note: held.text, wait_code: held.code });

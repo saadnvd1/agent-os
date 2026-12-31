@@ -15,6 +15,7 @@ import {
   Layers,
   LayoutGrid,
   Search,
+  CircleUser,
   Link2,
   ShieldCheck,
   SlidersHorizontal,
@@ -33,6 +34,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { AccountsSection } from "@/components/Accounts/AccountsSection";
 import { AuditsPanel } from "@/components/Audits/AuditsPanel";
 import { HealthPanel } from "@/components/Health/HealthPanel";
 import { DevicesPanel } from "@/components/Devices";
@@ -82,6 +84,11 @@ export const SECTION_INFO: Record<
     label: "Workspaces",
     hint: "Running task limit",
     icon: LayoutGrid,
+  },
+  accounts: {
+    label: "Claude accounts",
+    hint: "Which subscriptions agents run on",
+    icon: CircleUser,
   },
   devices: {
     label: "Devices & access",
@@ -165,6 +172,8 @@ function SectionBody({
       return <ContextSection />;
     case "models":
       return <ModelsSection />;
+    case "accounts":
+      return <AccountsSection />;
     case "agent-roles":
       return <AgentRolesSection />;
     case "devices":

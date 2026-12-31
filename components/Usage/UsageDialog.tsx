@@ -17,7 +17,7 @@ import { CompareView } from "./CompareView";
 import { RatchetView } from "./RatchetView";
 import { ModelSpend } from "./ModelSpend";
 import { DayBars, SpendList } from "./SpendCharts";
-import { WindowCard } from "./WindowCard";
+import { AccountLimits } from "./AccountLimits";
 import { formatUsd } from "./format";
 
 const TABS: { value: UsageTab; label: string }[] = [
@@ -54,20 +54,12 @@ export function UsageDialog() {
         <DialogHeader>
           <DialogTitle>Usage</DialogTitle>
           <DialogDescription>
-            The account&apos;s limits, and what chat sessions and gate reviews
-            on this machine cost.
+            Your Claude limits, and what chat sessions and gate reviews on this
+            machine cost.
           </DialogDescription>
         </DialogHeader>
 
-        <section className="grid grid-cols-2 gap-2">
-          <WindowCard label="5-hour window" window={data?.windows.fiveHour} />
-          <WindowCard label="Weekly window" window={data?.windows.sevenDay} />
-          {data?.windows.note && (
-            <p className="text-muted-foreground col-span-2 text-xs">
-              {data.windows.note}
-            </p>
-          )}
-        </section>
+        <AccountLimits accounts={data?.accounts} />
 
         <div
           role="tablist"

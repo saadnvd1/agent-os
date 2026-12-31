@@ -280,3 +280,13 @@ every device sees the same.
 - From the CLI: `aos group` (new, add, rm, rename), `--group <name>` on
   `aos spawn` and `aos task`. The orchestrator can file sessions into existing
   groups (`group` on its start tools, `set_group`) but never creates one.
+
+## Claude accounts
+
+If you pay for more than one Claude subscription, each workspace can run on its own. Add an account under **Settings → Claude accounts**, then pick it under **Settings → Workspaces → Claude account**. **Main** is the Claude sign-in on the computer AgentOS runs on, and every workspace starts there.
+
+- AgentOS stores only where the token is kept (a [tokenvault](https://github.com/saadnvd1/tokenvault) project and description), never the token. Make one with `claude setup-token`, signed in as that account.
+- New and restarted sessions use the workspace's account. Running ones keep theirs.
+- **Usage** shows each account's limits. Some accounts report a 5-hour and a weekly window, some only one.
+- Turning an account off stops new starts in its workspaces and holds their queued tasks. Nothing moves to another account by itself.
+- If a token can't be read, the session doesn't start and says why.

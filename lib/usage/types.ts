@@ -23,6 +23,8 @@ export interface CallRow {
   output: number;
   ctx: number | null;
   source: CallSource;
+  // The Claude account that paid for it (lib/accounts); main when unset.
+  accountId?: string;
 }
 
 // What a driver reports for one response, before it's tied to a session.

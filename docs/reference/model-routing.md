@@ -175,3 +175,7 @@ Types that plan, decide or review can't be put on Haiku: Settings refuses it, an
 How it works: Claude Code takes a subagent's model from the call, then its definition (the built-in `Explore` and `Plan` say "inherit"), then the session's. A PreToolUse hook on `Agent|Task` fills in the call's model from the map in the session's `AGENTOS_SUBAGENT_MODELS` environment variable: in-process for chat sessions, and `scripts/subagent-model-hook.mjs` (installed to the AgentOS config folder) for terminal ones. Sessions on another provider get no map, and their tiers stay mapped as before. A new session picks up a change; a running one keeps its map.
 
 `GET /api/usage/subagents?days=7` lists calls and tokens by subagent type and the model that answered, so what actually ran is one request away.
+
+## Claude subscriptions
+
+Which Claude account a workspace spends is separate from model routing: see [workspaces](workspaces.md#claude-account). A role routed to another provider never gets an account token.

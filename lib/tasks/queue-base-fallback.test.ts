@@ -39,7 +39,7 @@ vi.mock("@/lib/tasks", async (importOriginal) => ({
 
 vi.mock("@/lib/orchestrator/usage", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/orchestrator/usage")>()),
-  readUsage: () => ({ window: null }),
+  readUsage: () => ({ windows: [] }),
   windowRefusal: () => null,
 }));
 

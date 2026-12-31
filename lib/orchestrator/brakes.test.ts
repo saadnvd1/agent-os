@@ -8,7 +8,7 @@ import { tempDir } from "@/lib/test-temp";
 
 // Sessions named "busy-*" are working; the rest are idle.
 const busy = new Set<string>();
-let usage: UsageState = { window: null };
+let usage: UsageState = { windows: [] };
 
 vi.mock("@/lib/status-detector", () => ({
   checkWaitingPatterns: () => false,
@@ -59,7 +59,7 @@ beforeAll(() => {
 });
 beforeEach(() => {
   busy.clear();
-  usage = { window: null };
+  usage = { windows: [] };
 });
 
 function workspace() {
@@ -207,6 +207,9 @@ describe("the usage window brake", () => {
     samples,
     window,
   });
+  const live = (w: ReturnType<typeof usageWindow>): UsageState => ({
+    windows: [{ window: "five_hour", live: w }],
+  });
 
   it("projects when the window runs out, as dispatch does", () => {
     // 40% → 60% in 20 minutes: 1 point a minute, 40 minutes left.
@@ -221,7 +224,7 @@ describe("the usage window brake", () => {
       now
     );
     expect(w).toMatchObject({ pct: 60, burnPerMin: 1, capsIn: 2400 });
-    expect(windowRefusal(w)).toMatch(
+    expect(windowRefusal(live(w))).toMatch(
       /60% used .* runs out in 40m, before it resets in 3h0m/
     );
     // The same burn with the reset 30 minutes away is fine.
@@ -248,38 +251,36 @@ describe("the usage window brake", () => {
 
   it("refuses new starts while it would run out before resetting", async () => {
     const ws = workspace();
-    usage = { window: { pct: 80, resetsIn: 7200, burnPerMin: 2, capsIn: 600 } };
+    usage = live({ pct: 80, resetsIn: 7200, burnPerMin: 2, capsIn: 600 });
     await expect(ws.start("x")).rejects.toThrow(
       /Brake: .*usage window is 80% used and at this rate runs out in 10m/
     );
-    usage = {
-      window: { pct: 80, resetsIn: 600, burnPerMin: 0.5, capsIn: null },
-    };
+    usage = live({ pct: 80, resetsIn: 600, burnPerMin: 0.5, capsIn: null });
     await expect(ws.start("y")).resolves.toMatch(/Started/);
   });
 
-  it("fails closed when nothing was ever sampled", async () => {
-    const dir = tempDir("aos-limits-");
+  it("starts when nothing was ever sampled: only a start can sample", async () => {
     const ws = workspace();
-    usage = readUsage(path.join(dir, "missing.json"), now, () => null);
-    await expect(ws.start("x")).rejects.toThrow(
-      /Brake: not starting a session: No agent has reported the usage window yet/
-    );
-    await expect(ws.start("y")).rejects.toThrow(/Brake/);
-    expect(
-      listNotes(ws.workspace.id).filter((n) => n.kind === "brake")
-    ).toHaveLength(1);
+    usage = readUsage({
+      file: path.join(tempDir("aos-limits-"), "missing.json"),
+      nowSec: now,
+      stored: () => null,
+    });
+    await expect(ws.start("x")).resolves.toMatch(/Started/);
   });
 
   it("lets a start through on a stale low window, and refuses a stale full one", async () => {
     const ws = workspace();
     const stale = (pct: number) =>
-      readUsage(
-        path.join(os.tmpdir(), "aos-missing-limits.json"),
-        now,
-        () => ({ window: now + 3600, samples: [[now - 3 * 3600, pct]] }),
-        () => null
-      );
+      readUsage({
+        file: path.join(os.tmpdir(), "aos-missing-limits.json"),
+        nowSec: now,
+        stored: (w) =>
+          w === "five_hour"
+            ? { window: now + 3600, samples: [[now - 3 * 3600, pct]] }
+            : null,
+        activity: () => null,
+      });
     usage = stale(20);
     await expect(ws.start("low")).resolves.toMatch(/Started/);
     usage = stale(95);

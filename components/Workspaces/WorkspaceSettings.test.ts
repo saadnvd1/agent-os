@@ -38,6 +38,9 @@ vi.mock("@/data/workspaces", () => ({
   useWorkspacesQuery: () => ({ isPending: false, data: state.workspaces }),
   useUpdateWorkspace: () => ({ mutateAsync: state.update }),
 }));
+vi.mock("@/data/accounts", () => ({
+  useAccountsQuery: () => ({ data: undefined }),
+}));
 vi.mock("@/data/projects", () => ({
   useProjectsQuery: () => ({ data: state.projects }),
 }));

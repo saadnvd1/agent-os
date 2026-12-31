@@ -81,7 +81,7 @@ export function candidateOf(
       remote,
       planOnly: !!r.plan_only,
       before: afterHold(r),
-      auto: autoHold(r.workspace_id, !!r.plan_only),
+      auto: autoHold(r.workspace_id, !!r.plan_only, r.agent_type),
       any,
     },
   };

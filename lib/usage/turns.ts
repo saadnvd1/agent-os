@@ -7,7 +7,8 @@
 import { db, type Session } from "../db";
 import type { UsageTotals } from "../chat/events";
 import { totalTokens, turnDelta } from "../chat/context";
-import { readUsage } from "../orchestrator/usage";
+import { usedAccountId } from "../accounts/starts";
+import { fiveHourOf, readUsage } from "../orchestrator/usage";
 import { ANTHROPIC } from "../models/roles";
 import { sessionRole } from "../models/session-role";
 
@@ -35,9 +36,9 @@ function savedTotals(sessionId: string): UsageTotals | null {
 
 // The plan's 5-hour window when a turn on it ended, for its share of the
 // plan (lib/usage/compare): unknown when nothing is sampling it.
-export function planWindowPct(): number | null {
-  const u = readUsage();
-  return "window" in u && u.window ? u.window.pct : null;
+export function planWindowPct(sessionId: string): number | null {
+  const account = usedAccountId(sessionId);
+  return fiveHourOf(readUsage({ account }))?.pct ?? null;
 }
 
 // Records the turn, with the model, provider and role it ran as, and
@@ -48,7 +49,7 @@ export function recordTurn(
   totals: UsageTotals,
   at = Date.now(),
   durationMs: number | null = null,
-  windowPct: () => number | null = planWindowPct
+  windowPct: (sessionId: string) => number | null = planWindowPct
 ): UsageTotals {
   const turn = turnDelta(prev, totals);
   db.transaction(() => {
@@ -87,7 +88,7 @@ export function recordTurn(
       provider,
       role: current ? sessionRole(current) : null,
       durationMs,
-      windowPct: provider === ANTHROPIC ? windowPct() : null,
+      windowPct: provider === ANTHROPIC ? windowPct(session.id) : null,
     });
   })();
   return totals;

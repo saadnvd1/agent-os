@@ -140,6 +140,9 @@ export class ClaudeMapper {
   private shown = false;
   private inTurn = false;
 
+  // Named in a sign-in failure when the session has a token of its own.
+  constructor(private readonly account?: string) {}
+
   sent(text: string): void {
     this.command = leadingCommand(text);
     this.shown = false;
@@ -483,7 +486,8 @@ export class ClaudeMapper {
           id: randomUUID(),
           kind: "error",
           message: claudeAuthMessage(
-            m.errors?.join("\n") || m.result || "The turn failed"
+            m.errors?.join("\n") || m.result || "The turn failed",
+            this.account
           ),
           createdAt: now(),
         },
