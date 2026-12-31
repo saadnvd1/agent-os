@@ -2319,6 +2319,14 @@
       "area": "AgentOS",
       "text": "Each workspace can run on its own Claude account, and Usage shows every account's limits.",
       "url": "https://github.com/saadnvd1/agent-os/pull/671"
+    },
+    {
+      "id": 672,
+      "date": "2026-12-31",
+      "kind": "new",
+      "area": "AgentOS",
+      "text": "Claude sessions now switch to another of your accounts when theirs is nearly full, and keep the same conversation.",
+      "url": "https://github.com/saadnvd1/agent-os/pull/672"
     }
   ]
 }
