@@ -2311,6 +2311,14 @@
       "area": "Chat",
       "text": "Idle sessions no longer shut down while background work is still running.",
       "url": "https://github.com/saadnvd1/agent-os/pull/667"
+    },
+    {
+      "id": 671,
+      "date": "2026-12-31",
+      "kind": "new",
+      "area": "AgentOS",
+      "text": "Each workspace can run on its own Claude account, and Usage shows every account's limits.",
+      "url": "https://github.com/saadnvd1/agent-os/pull/671"
     }
   ]
 }
