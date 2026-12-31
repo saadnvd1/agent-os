@@ -1,3 +1,4 @@
+import { inheritHome } from "@/lib/accounts/carried";
 import { inheritGroup } from "@/lib/session-groups/assignSessions";
 import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "crypto";
@@ -65,6 +66,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       );
 
     inheritGroup(parentId, newId);
+    inheritHome(newId, parentId);
 
     // NOTE: We do NOT copy claude_session_id here.
     // When the forked session is first attached, it will use --fork-session flag

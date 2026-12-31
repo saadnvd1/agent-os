@@ -7,7 +7,7 @@
 import os from "os";
 import { db } from "../db";
 import { getProject } from "../projects";
-import { offText, workspaceAccountId } from "./resolve";
+import { carriedHome, offText, workspaceAccountId } from "./resolve";
 import { listAccounts } from "./store";
 import { MAIN_ACCOUNT, type ClaudeAccount } from "./types";
 
@@ -60,3 +60,13 @@ export function keepHomeAccount(
     `INSERT OR REPLACE INTO session_home_accounts (session_id, account_id) VALUES (?, ?)`
   ).run(sessionId, account.id);
 }
+
+/** A fork carries on its parent's conversation, so on the same account. */
+export const inheritHome = (forkId: string, parentId: string): void =>
+  keepHomeAccount(forkId, carriedHome(parentId));
+
+// Whether an error, ours or a linked machine's, is a carried name refused.
+export const isAccountRefusal = (message: string): boolean =>
+  /has (no Claude account|several Claude accounts) named "|The Claude account ".*" is turned off/.test(
+    message
+  );

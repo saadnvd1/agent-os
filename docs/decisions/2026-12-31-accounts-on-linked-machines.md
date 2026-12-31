@@ -18,10 +18,12 @@ machine's own login. Sending a name needs no shared setup and no secret.
   that machine's own login.
 - **Main** carries nothing: that machine's own setup decides.
 - The home is kept (`session_home_accounts`) only when the machine's workspace
-  would have picked another, and a fork inherits it. An account that
+  would have picked another, and a fork gets a copy of it (other work a session starts does not). An account that
   unfinished work was sent with can't be removed.
 - Moving a task carries the account it has there, so it comes back to the same
   one. A machine on an older version ignores the name; the sender logs that.
+- A queued task placed on a linked machine that refuses the name skips that
+  machine and stays queued.
 - Sessions already running on a linked machine aren't changed.
 
 **Seeing it.** The machine that runs a session reports its account and why it

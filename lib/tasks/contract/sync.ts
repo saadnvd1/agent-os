@@ -6,6 +6,7 @@
  * machine's tasks to write a mirror.
  */
 
+import { clearFinishedWaits, clearWait } from "../../accounts/mirrored";
 import { keepMirrored } from "../../accounts/mirrored";
 import { db, type Session } from "../../db";
 import { isRemoteHost } from "../../hosts";
@@ -59,7 +60,7 @@ async function applyView(
     if (gone.has(s.id)) {
       keepMirrored(s.host_id, s.id, {});
       setMirrorStatus(s.id, "moved");
-    }
+    } else clearWait(s.id);
     return;
   }
   keepMirrored(
@@ -78,6 +79,7 @@ async function applyView(
 
 /** Every task this machine mirrors from a linked machine, that machine's word applied. */
 export async function syncMirrors(): Promise<void> {
+  clearFinishedWaits();
   const rows = (
     db
       .prepare(

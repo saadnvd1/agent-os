@@ -2,7 +2,7 @@ import { describeSecretRef } from "../models/providers";
 import { recentFills } from "./fills";
 import { spillEnabled } from "./spill";
 import { listAccounts, workspacesUsing } from "./store";
-import type { AccountsOverview, AccountView } from "./types";
+import { MAIN_ACCOUNT, type AccountsOverview, type AccountView } from "./types";
 
 export const accountsOverview = (): AccountsOverview => ({
   accounts: accountViews(),
@@ -17,7 +17,11 @@ export function accountViews(): AccountView[] {
     name,
     enabled,
     spill,
-    reference: secret ? describeSecretRef(secret) : null,
+    reference: secret
+      ? describeSecretRef(secret)
+      : id === MAIN_ACCOUNT
+        ? null
+        : "Saved reference is damaged: edit it",
     kind:
       secret?.kind === "tokenvault" || secret?.kind === "keychain"
         ? secret.kind

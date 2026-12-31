@@ -46,9 +46,30 @@ interface Row {
   spill: number;
 }
 
+const storedReference = z.union([
+  z.object({
+    kind: z.literal("tokenvault"),
+    project: z.string(),
+    desc: z.string().optional(),
+  }),
+  z.object({
+    kind: z.literal("keychain"),
+    service: z.string(),
+    account: z.string().optional(),
+  }),
+]);
+
+// A damaged row makes only that account unreadable, never every lookup.
+function readReference(text: string): SecretRef | null {
+  try {
+    return storedReference.safeParse(JSON.parse(text)).data ?? null;
+  } catch {
+    return null;
+  }
+}
+
 function toAccount(row: Row): ClaudeAccount {
-  let secret: SecretRef | null = null;
-  if (row.secret) secret = JSON.parse(row.secret) as SecretRef;
+  const secret = row.secret ? readReference(row.secret) : null;
   return {
     id: row.id,
     name: row.name,

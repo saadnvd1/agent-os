@@ -6,6 +6,7 @@
  * it off and a second move of it is refused.
  */
 
+import { forgetAccountState } from "../accounts/session-state";
 import fs from "fs";
 import os from "os";
 import { carriedName } from "../accounts/carried";
@@ -262,8 +263,11 @@ export function markMoved(id: string, to: string): void {
     { task_status: "moved", moved_to: to },
     { task_status: ["running", "moving"] }
   );
+  if (!moved) return;
+  // Any wait for an account here is over: the other machine's word counts.
+  forgetAccountState(id);
   // It goes on there with a copy of its own.
-  if (moved) void releaseSessionLeftovers({ id });
+  void releaseSessionLeftovers({ id });
 }
 
 /**

@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db, insertSessionRow } from "../db";
+import { updateSessionRow } from "../db";
 import { sessionListColumns } from "../db/queries";
 import { fakePeer } from "../__fixtures__/fake-peer";
 import { linkedHost } from "../__fixtures__/linked-host";
@@ -8,12 +9,29 @@ import { toPeerSession } from "../hosts/peer-sessions";
 import { seedWorkspace } from "../orchestrator/testing";
 import { statusOf } from "../orchestrator/facts";
 import { matchPeerRoute } from "../peer/allowlist";
-import { carriedName, keepHomeAccount, matchCarried } from "./carried";
+import {
+  carriedName,
+  inheritHome,
+  keepHomeAccount,
+  matchCarried,
+} from "./carried";
 import { linkedAccounts, readSummary } from "./linked";
-import { accountReport, keepMirrored, mirroredWait } from "./mirrored";
+import {
+  accountReport,
+  clearFinishedWaits,
+  clearUnlistedWaits,
+  keepMirrored,
+  mirroredWait,
+} from "./mirrored";
 import { accountEnv, sessionAccount } from "./resolve";
 import { accountSummary } from "./summary";
-import { createAccount, removeAccount, updateAccount } from "./store";
+import {
+  createAccount,
+  getAccount,
+  listAccounts,
+  removeAccount,
+  updateAccount,
+} from "./store";
 import { reading, resetAccounts, secondAccount } from "./testing";
 import { MAIN_ACCOUNT } from "./types";
 
@@ -145,9 +163,18 @@ describe("a carried account", () => {
     const id = session(workspace.id);
     keepHomeAccount(id, account);
     expect(home(id)).toBe(account.id);
-    // A fork of it stays on the same account.
+    // A fork keeps a copy of its own; anything else it started doesn't.
     const fork = session(workspace.id, { parent_session_id: id });
+    const child = session(workspace.id, { parent_session_id: id });
+    inheritHome(fork, id);
+    const grandchild = session(workspace.id, { parent_session_id: fork });
+    inheritHome(grandchild, fork);
+    expect(home(child)).toBe(MAIN_ACCOUNT);
+    db.prepare(`DELETE FROM session_home_accounts WHERE session_id = ?`).run(
+      id
+    );
     expect(home(fork)).toBe(account.id);
+    expect(home(grandchild)).toBe(account.id);
     // Sent machines carry nothing that says where the token is.
     expect(JSON.stringify(carriedName(account))).not.toContain("vault-a");
     expect(() => removeAccount(account.id)).toThrow(/another machine/);
@@ -228,6 +255,70 @@ describe("what a linked machine's session runs on", () => {
       accountHoldUntil: null,
     });
   });
+});
+
+describe("a wait on a linked machine", () => {
+  it("reads the same from its session list, a queued continue included", () => {
+    const { workspace } = seedWorkspace();
+    const id = session(workspace.id);
+    db.prepare(
+      `INSERT INTO chat_queue (id, session_id, position, text, created_at)
+       VALUES ('user-continue-1', ?, 1, 'go on', 0)`
+    ).run(id);
+    const row = listed(id) as Record<string, unknown>;
+    const seen = toPeerSession("box", { ...row, host_id: null });
+    expect(seen?.account.accountHold).toBe(accountReport({ id }).accountHold);
+    expect(seen?.account.accountHold).toMatch(/Moving/);
+  });
+
+  it("is cleared once that machine stops listing it", () => {
+    const host = linkedHost("http://127.0.0.1:9", "tok");
+    cleanups.push(host.remove);
+    const { workspace } = seedWorkspace();
+    const id = session(workspace.id, { host_id: host.hostId });
+    const report = { accountName: "Second", accountHold: "full" };
+    keepMirrored(host.hostId, id, report);
+    clearUnlistedWaits(host.hostId, [id]);
+    expect(mirroredWait(id)).toBe(true);
+    clearUnlistedWaits(host.hostId, []);
+    expect(mirroredWait(id)).toBe(false);
+    expect(listed(id)).toMatchObject({ account_name: "Second" });
+  });
+
+  it("is cleared once its task is over here", () => {
+    const host = linkedHost("http://127.0.0.1:9", "tok");
+    cleanups.push(host.remove);
+    const { workspace } = seedWorkspace();
+    const id = session(workspace.id, {
+      host_id: host.hostId,
+      task_status: "running",
+      task_prompt: "ship",
+    });
+    keepMirrored(host.hostId, id, { accountHold: "full" });
+    clearFinishedWaits();
+    expect(mirroredWait(id)).toBe(true);
+    updateSessionRow(db, id, { task_status: "dropped" });
+    clearFinishedWaits();
+    expect(mirroredWait(id)).toBe(false);
+  });
+});
+
+describe("a damaged saved reference", () => {
+  it.each(["not json", '{"kind":"env","name":"X_API_KEY"}', "{}"])(
+    "stops only that account: %s",
+    async (bad) => {
+      const account = secondAccount();
+      db.prepare(`UPDATE claude_accounts SET secret = ? WHERE id = ?`).run(
+        bad,
+        account.id
+      );
+      expect(listAccounts().map((a) => a.name)).toEqual(["Main", "Second"]);
+      await expect(accountEnv(getAccount(account.id)!)).rejects.toThrow(
+        /damaged/
+      );
+      expect(await accountEnv(getAccount(MAIN_ACCOUNT)!)).toEqual({});
+    }
+  );
 });
 
 describe("asking a linked machine for its accounts", () => {

@@ -5,6 +5,8 @@
  * used here are kept, checked and cleaned.
  */
 
+import { MOVING_TEXT } from "../accounts/pending";
+import { clearUnlistedWaits } from "../accounts/mirrored";
 import { keepMirrored, type AccountReport } from "../accounts/mirrored";
 import type { TmuxSessionInfo } from "../status-detector";
 import { isValidTmuxName } from "./attach";
@@ -156,7 +158,8 @@ export function toPeerSession(
         : null,
     account: {
       accountName: text(raw.account_name, 60) || null,
-      accountHold: text(raw.account_hold) || null,
+      accountHold:
+        text(raw.account_hold) || (raw.account_pending ? MOVING_TEXT : null),
       accountHoldUntil: num(raw.account_hold_until) || null,
     },
   };
@@ -188,6 +191,10 @@ async function refreshManaged(link: HostLink): Promise<void> {
   managed.set(link.hostId, list);
   syncPeerMirrors(link.hostId, list, askedAt);
   for (const s of list) keepMirrored(link.hostId, s.id, s.account);
+  clearUnlistedWaits(
+    link.hostId,
+    list.map((s) => s.id)
+  );
 }
 
 /**

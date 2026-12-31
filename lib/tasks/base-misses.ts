@@ -1,14 +1,14 @@
 /**
- * Linked machines that couldn't find a queued task's base branch, so the
- * next placement skips them for a while. In memory on purpose: after a
+ * Linked machines that couldn't take a queued task (no base branch, no
+ * account of its name), so the next placement skips them for a while. In memory on purpose: after a
  * restart the worst case is one more try there, which costs no attempt.
  */
 
 const TTL_MS = 30 * 60_000;
 
 interface Miss {
-  base: string;
-  name: string;
+  // What that machine can't do for this task.
+  why: string;
   at: number;
 }
 
@@ -24,8 +24,17 @@ export function noteBaseMiss(
   base: string,
   now = Date.now()
 ): void {
+  noteHostMiss(rowId, hostId, `${name} can't find its base ${base}`, now);
+}
+
+export function noteHostMiss(
+  rowId: string,
+  hostId: string,
+  why: string,
+  now = Date.now()
+): void {
   const row = misses.get(rowId) ?? new Map<string, Miss>();
-  row.set(hostId, { base, name, at: now });
+  row.set(hostId, { why, at: now });
   misses.set(rowId, row);
 }
 
@@ -43,7 +52,7 @@ export const avoidsHost = (rowId: string, hostId: string, now = Date.now()) =>
 // Why the task stays where it is, or null.
 export function baseMissText(rowId: string, now = Date.now()): string | null {
   const [first] = live(rowId, now);
-  return first ? `${first[1].name} can't find its base ${first[1].base}` : null;
+  return first ? first[1].why : null;
 }
 
 export function forgetBaseMisses(rowId: string): void {

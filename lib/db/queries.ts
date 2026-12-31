@@ -1,3 +1,4 @@
+import { pendingSql } from "../accounts/pending";
 import type Database from "better-sqlite3";
 import { SESSION_ROW_COLUMNS } from "./session-parts/columns";
 
@@ -44,7 +45,7 @@ export function sessionListColumns(_db: Database.Database, alias = ""): string {
     `COALESCE((SELECT ${column} FROM session_accounts WHERE session_id = ${alias || "session_rows"}.id AND hold_kind IS NOT NULL), ${mirrored(column)})`;
   // The Claude account its agent last started on, once there's more than one.
   const account = `(SELECT a.name FROM agent_starts s JOIN claude_accounts a ON a.id = s.account_id WHERE s.session_id = ${alias || "session_rows"}.id AND (SELECT COUNT(*) FROM claude_accounts) > 1 ORDER BY s.id DESC LIMIT 1)`;
-  return `${list}, COALESCE(${account}, ${mirrored("account_name")}) AS account_name, ${waits("hold_reason")} AS account_hold, ${waits("hold_until")} AS account_hold_until, (${prefix}task_brief IS NOT NULL AND ${prefix}task_brief != '') AS has_brief, (${prefix}task_prompt IS NOT NULL AND ${prefix}task_prompt != '') AS has_prompt, substr(${prefix}task_prompt, 1, 80) AS task_prompt, ${recipe} AS recipe_run, ${piece} AS feature_piece`;
+  return `${list}, COALESCE(${account}, ${mirrored("account_name")}) AS account_name, ${waits("hold_reason")} AS account_hold, ${waits("hold_until")} AS account_hold_until, ${pendingSql(`${alias || "session_rows"}.id`)} AS account_pending, (${prefix}task_brief IS NOT NULL AND ${prefix}task_brief != '') AS has_brief, (${prefix}task_prompt IS NOT NULL AND ${prefix}task_prompt != '') AS has_prompt, substr(${prefix}task_prompt, 1, 80) AS task_prompt, ${recipe} AS recipe_run, ${piece} AS feature_piece`;
 }
 
 export const queries = {

@@ -6,6 +6,7 @@
 
 import { db, type Session } from "../db";
 import { cleanRemoteText } from "../hosts/remote-api";
+import { MOVING_TEXT } from "./pending";
 import { accountPending, accountState } from "./session-state";
 import { startedAccountId } from "./starts";
 import { getAccount, listAccounts } from "./store";
@@ -32,7 +33,7 @@ export function accountReport(session: Pick<Session, "id">): AccountReport {
     accountHold: held
       ? (state?.holdReason ?? "Waiting for a Claude account")
       : pending
-        ? "Moving to another Claude account"
+        ? MOVING_TEXT
         : null,
     accountHoldUntil: held ? (state?.holdUntil ?? null) : null,
   };
@@ -99,3 +100,28 @@ export const mirroredWait = (sessionId: string): boolean =>
        WHERE session_id = ? AND hold_reason IS NOT NULL`
     )
     .get(sessionId);
+
+const DROP = `UPDATE mirror_accounts SET hold_reason = NULL, hold_until = NULL
+  WHERE hold_reason IS NOT NULL AND session_id`;
+
+/** Nothing waits once its task is over here. */
+export function clearFinishedWaits(): void {
+  db.prepare(
+    `${DROP} IN (SELECT id FROM session_rows WHERE task_prompt IS NOT NULL
+       AND (task_status NOT IN ('running', 'moving') OR archived_at IS NOT NULL))`
+  ).run();
+}
+
+/** Nor once that machine stops listing it. */
+export const clearWait = (sessionId: string): void => {
+  db.prepare(`${DROP} = ?`).run(sessionId);
+};
+
+/** The same for that machine's own sessions, against its latest list. */
+export function clearUnlistedWaits(hostId: string, listed: string[]): void {
+  db.prepare(
+    `${DROP} IN (SELECT id FROM session_rows WHERE host_id = ?
+       AND task_prompt IS NULL
+       AND id NOT IN (SELECT value FROM json_each(?)))`
+  ).run(hostId, JSON.stringify(listed));
+}

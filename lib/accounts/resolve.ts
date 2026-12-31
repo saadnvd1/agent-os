@@ -33,17 +33,14 @@ export function workspaceAccount(workspaceId: string | null): ClaudeAccount {
   return account;
 }
 
-// The home another machine sent a session with (./carried), its own or the
-// one it was forked from.
+// The home another machine sent a session with (./carried). A fork gets its
+// own copy when it's made.
 export function carriedHome(sessionId: string): ClaudeAccount | null {
   const row = db
     .prepare(
-      `SELECT h.account_id FROM session_home_accounts h
-       WHERE h.session_id = @id OR h.session_id =
-         (SELECT parent_session_id FROM sessions WHERE id = @id)
-       ORDER BY h.session_id != @id LIMIT 1`
+      `SELECT account_id FROM session_home_accounts WHERE session_id = ?`
     )
-    .get({ id: sessionId }) as { account_id: string } | undefined;
+    .get(sessionId) as { account_id: string } | undefined;
   return row ? getAccount(row.account_id) : null;
 }
 
@@ -57,7 +54,7 @@ export const offText = (a: ClaudeAccount) =>
   `The Claude account "${a.name}" is turned off (Settings > Claude accounts)`;
 
 export const unreadableText = (a: ClaudeAccount) =>
-  `Couldn't read the token for the Claude account "${a.name}" (${describeSecretRef(a.secret ?? undefined)}). No other account was used in its place.`;
+  `Couldn't read the token for the Claude account "${a.name}" (${a.secret ? describeSecretRef(a.secret) : "its saved reference is damaged: edit it in Settings > Claude accounts"}). No other account was used in its place.`;
 
 // Inherited keys or an endpoint would outrank the token, or send it elsewhere.
 const OUTRANKS = [

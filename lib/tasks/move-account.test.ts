@@ -27,6 +27,7 @@ vi.mock("../project-config/database", async (orig) => ({
 import { db } from "../db";
 import { launchClaude } from "../agents/launch";
 import { sessionAccount } from "../accounts/resolve";
+import { accountState, holdSession } from "../accounts/session-state";
 import { removeAccount, updateAccount } from "../accounts/store";
 import { resetAccounts, secondAccount } from "../accounts/testing";
 import { exportTask, markMoved } from "./move";
@@ -64,6 +65,15 @@ describe("a task's account across machines", () => {
     markMoved(id, "box");
     const arrived = await importTask(bundle);
     expect(sessionAccount(arrived).id).toBe(account.id);
+  });
+
+  it("drops the wait it had here once the move lands, not before", async () => {
+    const { id } = await seedTask(f, WT_ROOT, "feature/acct-held");
+    holdSession(id, { kind: "full", until: null, reason: "full" });
+    await exportTask(id, "box");
+    expect(accountState(id)?.holdKind).toBe("full");
+    markMoved(id, "box");
+    expect(accountState(id)).toBeNull();
   });
 
   it("says nothing for a task on main", async () => {
