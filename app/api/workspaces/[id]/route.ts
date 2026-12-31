@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { deleteWorkspace, updateWorkspace } from "@/lib/workspaces";
 import { applyMcpServers } from "@/lib/orchestrator/mcp-servers";
+import { requireLocalTrust } from "@/lib/security/route-guard";
 
 type RouteParams = { params: Promise<{ id: string }> };
 
@@ -14,7 +15,18 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
     wakeTasksOnPR,
     orchFullAccess,
     mcpServers,
+    accountId,
   } = await request.json();
+  if (accountId !== undefined) {
+    // It decides whose subscription the workspace spends.
+    const refused = requireLocalTrust(request);
+    if (refused) return refused;
+    if (typeof accountId !== "string")
+      return NextResponse.json(
+        { error: "accountId is an account's id" },
+        { status: 400 }
+      );
+  }
   if (wakeTasksOnPR !== undefined && typeof wakeTasksOnPR !== "boolean")
     return NextResponse.json(
       { error: "wakeTasksOnPR is true or false" },
@@ -35,6 +47,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
       wakeTasksOnPR,
       orchFullAccess,
       mcpServers,
+      accountId,
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

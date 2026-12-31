@@ -1,20 +1,27 @@
 /**
- * Where the account's 5-hour usage window stands, ported from dispatch's
- * `account_limit`. Two things sample it: AgentOS's own agents (every
- * rate-limit event a chat worker sees is stored in `rate_limit_readings`) and
- * the terminal statusline, which writes limits.json. This reads both and uses
- * whichever was sampled last, never mixing their samples. A sample that's a
- * little stale or about a window that already reset says nothing about the
- * burn rate, so the projection is skipped. Past 15 minutes without a sample
- * the window is unknown: that is said plainly, with the last value seen, and
- * a start is refused only when nothing was ever sampled or the last value was
- * near the cap and its window hasn't reset.
+ * Where an account's usage windows stand, 5-hour and weekly. Two things
+ * sample them: AgentOS's own agents (every rate-limit event a chat worker
+ * sees is stored in `rate_limit_readings`) and the terminal statusline, which
+ * writes limits.json (the main login's 5-hour window only). Whichever was
+ * sampled last is used, never mixing their samples.
+ *
+ * Only the windows the account currently reports count: one missing from its
+ * newest events is left out, not treated as unknown. A sample that's a little
+ * stale or about a window that already reset says nothing about the burn
+ * rate. Past 15 minutes without a sample a window is unknown: that is said
+ * plainly, with the last value seen, and a start is refused only when that
+ * value was near the cap and its window hasn't reset.
  */
 
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { lastAgentActivity, windowSamples } from "../usage/rate-limits";
+import { MAIN_ACCOUNT } from "../accounts/types";
+import {
+  lastAgentActivity,
+  windowSamples,
+  type LimitWindow,
+} from "../usage/rate-limits";
 
 export const LIMITS_FILE =
   process.env.AGENTOS_LIMITS_FILE ??
@@ -22,9 +29,43 @@ export const LIMITS_FILE =
 
 // A sample older than this says nothing about now (seconds).
 const STALE_AFTER = 600;
-// Observed seconds and points of movement before a burn rate means anything.
-const MIN_SPAN = 300;
-const MIN_MOVE = 2;
+
+// How each window is judged. The weekly one is projected over a day, and only
+// once it's nearly full: an hour's burst carried over days would refuse nearly
+// always, and a high figure gone stale would lock starts for days with
+// nothing left to sample it again.
+interface Policy {
+  label: string;
+  // Samples this far back fit the burn rate.
+  spanMs: number;
+  // Observed seconds and points of movement before a rate means anything.
+  minSpan: number;
+  minMove: number;
+  // Projected only from this percent.
+  projectFrom: number;
+  // An unknown window refuses only when it was this full.
+  staleRefuse: number;
+}
+
+export const WINDOW_POLICY: Record<LimitWindow, Policy> = {
+  five_hour: {
+    label: "5-hour",
+    spanMs: 3_600_000,
+    minSpan: 300,
+    minMove: 2,
+    projectFrom: 0,
+    staleRefuse: 90,
+  },
+  seven_day: {
+    label: "weekly",
+    spanMs: 24 * 3_600_000,
+    minSpan: 6 * 3600,
+    minMove: 2,
+    projectFrom: 80,
+    staleRefuse: 100,
+  },
+};
+const WINDOW_NAMES = Object.keys(WINDOW_POLICY) as LimitWindow[];
 
 export interface UsageWindow {
   pct: number;
@@ -41,7 +82,8 @@ interface LimitsFile {
 
 export function usageWindow(
   state: LimitsFile | null,
-  nowSec = Date.now() / 1000
+  nowSec = Date.now() / 1000,
+  policy: Policy = WINDOW_POLICY.five_hour
 ): UsageWindow | null {
   const samples = Array.isArray(state?.samples)
     ? (state.samples as unknown[][])
@@ -59,7 +101,11 @@ export function usageWindow(
   if (samples.length >= 2) {
     const span = newestAt - Number(samples[0][0]);
     const move = newestPct - Number(samples[0][1]);
-    if (span >= MIN_SPAN && move >= MIN_MOVE) {
+    if (
+      span >= policy.minSpan &&
+      move >= policy.minMove &&
+      pct >= policy.projectFrom
+    ) {
       burnPerMin = move / (span / 60);
       const runsOut = ((100 - pct) / burnPerMin) * 60;
       if (nowSec + runsOut < resetsAt) capsIn = Math.trunc(runsOut);
@@ -73,20 +119,28 @@ export function usageWindow(
   };
 }
 
-// Past this the window can't be vouched for at all (seconds).
+// Past this a window can't be vouched for at all (seconds). A window whose
+// newest sample is this much older than the account's newest one is no longer
+// reported.
 const UNKNOWN_AFTER = 15 * 60;
-// A start is refused on an unknown window only when it was this full.
-const STALE_REFUSE_PCT = 90;
 
-// What was last seen of the window, however long ago (seconds).
+// What was last seen of a window, however long ago (seconds).
 export interface LastSeen {
   pct: number;
   resetsAt: number | null;
   sampledAt: number;
 }
 
-export type UsageState =
-  { window: UsageWindow | null } | { unknown: string; last?: LastSeen | null };
+export type WindowState = { window: LimitWindow } & (
+  { live: UsageWindow | null } | { unknown: string; last: LastSeen }
+);
+
+export interface UsageState {
+  windows: WindowState[];
+  // Set when nothing was ever sampled: shown, never a reason to refuse, since
+  // only a start can take the first sample.
+  unknown?: string;
+}
 
 export interface Series {
   window: number | null;
@@ -114,8 +168,12 @@ function toSeries(state: LimitsFile | null): Series | null {
   };
 }
 
-function storedSeries(): Series | null {
-  const { resetsAt, samples } = windowSamples("five_hour");
+function storedSeries(window: LimitWindow, account: string): Series | null {
+  const { resetsAt, samples } = windowSamples(
+    window,
+    WINDOW_POLICY[window].spanMs,
+    account
+  );
   return samples.length
     ? { window: resetsAt === null ? null : resetsAt / 1000, samples }
     : null;
@@ -155,29 +213,89 @@ export function unknownText(
   return `Agents ran at ${clock(activityAt / 1000, nowSec)} but didn't report the usage window; it was last sampled at ${clock(sampledAt, nowSec)}`;
 }
 
-export function readUsage(
+const newestAt = (series: Series) =>
+  series.samples[series.samples.length - 1][0];
+
+export interface UsageSources {
+  account?: string;
+  file?: string;
+  nowSec?: number;
+  stored?: (window: LimitWindow, account: string) => Series | null;
+  activity?: (account: string) => number | null;
+}
+
+export function readUsage({
+  account = MAIN_ACCOUNT,
   file = LIMITS_FILE,
   nowSec = Date.now() / 1000,
-  stored: () => Series | null = storedSeries,
-  activity: () => number | null = lastAgentActivity
-): UsageState {
-  const newestAt = (s: Series) => s.samples[s.samples.length - 1][0];
-  const sources = [toSeries(readLimitsFile(file)), quietly(stored)].filter(
-    (s): s is Series => s !== null
+  stored = storedSeries,
+  activity = lastAgentActivity,
+}: UsageSources = {}): UsageState {
+  const own = new Map(
+    WINDOW_NAMES.map((w) => [w, quietly(() => stored(w, account))])
   );
-  const chosen = sources.sort((a, b) => newestAt(b) - newestAt(a))[0] ?? null;
-  const sampledAt = chosen ? newestAt(chosen) : null;
-  if (chosen && sampledAt !== null && nowSec - sampledAt <= UNKNOWN_AFTER)
-    return { window: usageWindow(chosen, nowSec) };
-  const activityAt = quietly(activity);
-  const newest = chosen && chosen.samples[chosen.samples.length - 1];
+  // Only the store says what the account reports now: one event refreshes all
+  // its windows together. The file can't hide a window the store knows.
+  const newestStored = Math.max(
+    0,
+    ...[...own.values()].flatMap((s) => (s ? [newestAt(s)] : []))
+  );
+  // The statusline's file is the machine's own login.
+  const statusline =
+    account === MAIN_ACCOUNT ? toSeries(readLimitsFile(file)) : null;
+  const windows: WindowState[] = [];
+  let activityAt: number | null | undefined;
+  for (const window of WINDOW_NAMES) {
+    const chosen = [
+      window === "five_hour" ? statusline : null,
+      own.get(window) ?? null,
+    ]
+      .filter((s): s is Series => s !== null)
+      .sort((a, b) => newestAt(b) - newestAt(a))[0];
+    if (!chosen) continue;
+    const sampledAt = newestAt(chosen);
+    if (sampledAt < newestStored - UNKNOWN_AFTER) continue;
+    if (nowSec - sampledAt <= UNKNOWN_AFTER) {
+      windows.push({
+        window,
+        live: usageWindow(chosen, nowSec, WINDOW_POLICY[window]),
+      });
+      continue;
+    }
+    activityAt ??= quietly(() => activity(account));
+    windows.push({
+      window,
+      unknown: unknownText(sampledAt, activityAt, nowSec),
+      last: {
+        pct: Math.trunc(chosen.samples[chosen.samples.length - 1][1]),
+        resetsAt: chosen.window,
+        sampledAt,
+      },
+    });
+  }
+  if (windows.length) return { windows };
   return {
-    unknown: unknownText(sampledAt, activityAt, nowSec),
-    last:
-      chosen && newest && sampledAt !== null
-        ? { pct: Math.trunc(newest[1]), resetsAt: chosen.window, sampledAt }
-        : null,
+    windows,
+    unknown: unknownText(
+      null,
+      quietly(() => activity(account)),
+      nowSec
+    ),
   };
+}
+
+// The 5-hour window while its sample is fresh.
+export function fiveHourOf(state: UsageState): UsageWindow | null {
+  const w = state.windows.find((x) => x.window === "five_hour");
+  return w && "live" in w ? w.live : null;
+}
+
+// The fullest window with a fresh sample, or null.
+export function highestPct(state: UsageState): number | null {
+  const pcts = state.windows.flatMap((w) =>
+    "live" in w && w.live ? [w.live.pct] : []
+  );
+  return pcts.length ? Math.max(...pcts) : null;
 }
 
 function minutes(seconds: number): string {
@@ -185,26 +303,31 @@ function minutes(seconds: number): string {
   return m >= 60 ? `${Math.floor(m / 60)}h${m % 60}m` : `${m}m`;
 }
 
-// Why the window refuses a new start, or null. An unknown window refuses
-// unless it was last seen low or its window has since reset: nothing is
-// sampling, so the figure can't have moved, and the next start's own run
-// samples it again.
-export function windowRefusal(
-  state: UsageState | UsageWindow | null,
-  nowSec = Date.now() / 1000
-): string | null {
-  if (state && "unknown" in state) {
-    const last = state.last;
-    if (!last) return state.unknown;
+function refusalOf(state: WindowState, nowSec: number): string | null {
+  const { label, staleRefuse } = WINDOW_POLICY[state.window];
+  if ("unknown" in state) {
+    const { last } = state;
     if (last.resetsAt !== null && last.resetsAt <= nowSec) return null;
-    if (last.pct < STALE_REFUSE_PCT) return null;
-    return `${state.unknown}; it was ${last.pct}% used when last seen${last.resetsAt === null ? "" : ` and resets at ${clock(last.resetsAt, nowSec)}`}`;
+    if (last.pct < staleRefuse) return null;
+    return `${state.unknown}; the ${label} window was ${last.pct}% used when last seen${last.resetsAt === null ? "" : ` and resets at ${clock(last.resetsAt, nowSec)}`}`;
   }
-  const w = state && "window" in state ? state.window : state;
+  const w = state.live;
   if (!w) return null;
   if (w.pct >= 100)
-    return `the usage window is used up; it resets in ${minutes(w.resetsIn)}`;
+    return `the ${label} usage window is used up; it resets in ${minutes(w.resetsIn)}`;
   if (w.capsIn !== null)
-    return `the usage window is ${w.pct}% used and at this rate runs out in ${minutes(w.capsIn)}, before it resets in ${minutes(w.resetsIn)}`;
+    return `the ${label} usage window is ${w.pct}% used and at this rate runs out in ${minutes(w.capsIn)}, before it resets in ${minutes(w.resetsIn)}`;
+  return null;
+}
+
+// Why any reported window refuses a new start, or null.
+export function windowRefusal(
+  state: UsageState | null,
+  nowSec = Date.now() / 1000
+): string | null {
+  for (const w of state?.windows ?? []) {
+    const why = refusalOf(w, nowSec);
+    if (why) return why;
+  }
   return null;
 }

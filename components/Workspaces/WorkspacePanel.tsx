@@ -4,9 +4,11 @@ import { useUpdateWorkspace } from "@/data/workspaces";
 import type { Workspace } from "@/lib/db";
 import {
   NumberSetting,
+  SelectSetting,
   SwitchSetting,
 } from "@/components/Settings/settings-fields";
 import { SettingSection } from "@/components/Settings/SettingRow";
+import { useAccountsQuery } from "@/data/accounts";
 import { SETTING_DEFAULTS } from "@/lib/settings/defaults";
 import { HqFolderForm } from "./HqFolderForm";
 import { McpServersForm } from "./McpServersForm";
@@ -18,6 +20,7 @@ import { WorkspaceModelsForm } from "./WorkspaceModelsForm";
 // One workspace's settings, in titled groups.
 export function WorkspacePanel({ workspace: w }: { workspace: Workspace }) {
   const update = useUpdateWorkspace();
+  const { data: accounts } = useAccountsQuery();
   return (
     <div aria-label={`${w.name} settings`} role="group">
       <SettingSection
@@ -42,6 +45,24 @@ export function WorkspacePanel({ workspace: w }: { workspace: Workspace }) {
         />
         <WorkspaceModeForm workspaceId={w.id} />
       </SettingSection>
+      {accounts && accounts.length > 1 && (
+        <SettingSection
+          title="Account"
+          help="The subscription this workspace's Claude agents run on."
+        >
+          <SelectSetting
+            id={`account-${w.id}`}
+            label="Claude account"
+            help="New and restarted sessions use it. Running ones keep theirs."
+            value={w.account_id}
+            options={accounts.map((a) => ({
+              value: a.id,
+              label: a.enabled ? a.name : `${a.name} (off)`,
+            }))}
+            onSave={(accountId) => update.mutateAsync({ id: w.id, accountId })}
+          />
+        </SettingSection>
+      )}
       <SettingSection
         title="Orchestrator"
         help="What this workspace's orchestrator may do, which models it runs on, and where its session logs go."

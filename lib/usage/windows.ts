@@ -1,14 +1,19 @@
 /**
- * The account's rolling usage windows. The 5-hour one comes from the samples
+ * Each account's rolling usage windows. The 5-hour one comes from the samples
  * in lib/orchestrator/usage.ts (AgentOS's own agents and the terminal
  * statusline, whichever is fresher), which also give its burn rate; the
  * weekly one from the readings AgentOS's agents store, else the plan's answer
  * to a short-lived agent start (no turn is spent), kept for a few minutes.
- * With nothing fresh, the last value seen is shown as such.
+ * With nothing fresh, the last value seen is shown as such. A window the
+ * account no longer reports is left empty, which is not an error.
  */
 
 import os from "os";
 import { query, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
+import { accountEnv } from "../accounts/resolve";
+import { getAccount, listAccounts } from "../accounts/store";
+import { MAIN_ACCOUNT, type ClaudeAccount } from "../accounts/types";
+import { sessionBaseEnv } from "../agents/server-env";
 import { InputQueue } from "../chat/queue";
 import { readUsage, type LastSeen } from "../orchestrator/usage";
 import {
@@ -16,6 +21,7 @@ import {
   lastReading,
   parseRateLimit,
   recordReadings,
+  type LimitWindow,
   type WindowReading,
 } from "./rate-limits";
 
@@ -58,10 +64,11 @@ interface Cached {
   limits: PlanLimits | null;
   error?: string;
 }
-let cache: Cached | null = null;
-let inflight: Promise<Cached> | null = null;
+const cache = new Map<string, Cached>();
+const inflight = new Map<string, Promise<Cached>>();
 
-async function askAgent(): Promise<PlanLimits | null> {
+async function askAgent(account: ClaudeAccount): Promise<PlanLimits | null> {
+  const env = await accountEnv(account);
   const input = new InputQueue<SDKUserMessage>();
   const q = query({
     prompt: input,
@@ -69,6 +76,7 @@ async function askAgent(): Promise<PlanLimits | null> {
       cwd: os.homedir(),
       permissionMode: "bypassPermissions",
       allowDangerouslySkipPermissions: true,
+      env: { ...sessionBaseEnv(), ...env },
     },
   });
   let timer: NodeJS.Timeout | undefined;
@@ -88,7 +96,14 @@ async function askAgent(): Promise<PlanLimits | null> {
       ? ((usage.rate_limits ?? null) as PlanLimits | null)
       : null;
     // A plan answer is a reading too: keep it for the screens and brakes.
-    if (limits) recordReadings(parseRateLimit(limits), "plan");
+    if (limits)
+      recordReadings(
+        parseRateLimit(limits),
+        "plan",
+        null,
+        Date.now(),
+        account.id
+      );
     return limits;
   } finally {
     clearTimeout(timer);
@@ -97,20 +112,33 @@ async function askAgent(): Promise<PlanLimits | null> {
   }
 }
 
-async function planLimits(): Promise<Cached> {
-  if (cache && Date.now() - cache.at < TTL_MS) return cache;
-  inflight ??= askAgent()
-    .then((limits): Cached => ({ at: Date.now(), limits }))
-    .catch((error: unknown): Cached => ({
-      at: Date.now(),
-      limits: null,
-      error: error instanceof Error ? error.message : String(error),
-    }))
-    .then((c) => (cache = c))
-    .finally(() => {
-      inflight = null;
-    });
-  return inflight;
+async function planLimits(account: ClaudeAccount): Promise<Cached> {
+  // An account that's off is never signed in to: its last readings show.
+  if (!account.enabled) return { at: Date.now(), limits: null };
+  const hit = cache.get(account.id);
+  if (hit && Date.now() - hit.at < TTL_MS) return hit;
+  let asking = inflight.get(account.id);
+  if (!asking) {
+    asking = askAgent(account)
+      .then((limits): Cached => ({ at: Date.now(), limits }))
+      .catch((error: unknown): Cached => ({
+        at: Date.now(),
+        limits: null,
+        error: error instanceof Error ? error.message : String(error),
+      }))
+      .then((c) => {
+        cache.set(account.id, c);
+        return c;
+      })
+      .finally(() => inflight.delete(account.id));
+    inflight.set(account.id, asking);
+  }
+  return asking;
+}
+
+// A changed account is asked again rather than shown its old answer.
+export function forgetPlanLimits(accountId: string): void {
+  cache.delete(accountId);
 }
 
 export function fromPlan(
@@ -157,8 +185,8 @@ export function fromLast(
   };
 }
 
-function lastWeekly(nowMs: number): WindowView | null {
-  const r = lastReading("seven_day");
+function lastWeekly(account: string, nowMs: number): WindowView | null {
+  const r = lastReading("seven_day", undefined, account);
   return fromLast(
     r && {
       pct: Math.round(r.utilization),
@@ -169,42 +197,76 @@ function lastWeekly(nowMs: number): WindowView | null {
   );
 }
 
-export async function usageWindows(): Promise<UsageWindows> {
-  const sampled = readUsage();
-  const read = (w: "five_hour" | "seven_day") => {
+export async function usageWindows(
+  accountId = MAIN_ACCOUNT
+): Promise<UsageWindows> {
+  const account = getAccount(accountId);
+  if (!account) return { fiveHour: null, sevenDay: null };
+  const plan = await planLimits(account);
+  // Read after asking: the plan's answer is a sample too.
+  const sampled = readUsage({ account: account.id });
+  const state = (w: LimitWindow) => sampled.windows.find((s) => s.window === w);
+  const stored = (w: LimitWindow) => {
     try {
       const now = Date.now();
-      return fromReading(currentWindow(w, now), now);
+      return fromReading(currentWindow(w, now, account.id), now);
     } catch {
       return null;
     }
   };
-  const plan = await planLimits();
-  const fiveHour =
-    "window" in sampled && sampled.window
-      ? {
-          pct: sampled.window.pct,
-          resetsIn: sampled.window.resetsIn,
-          capsIn: sampled.window.capsIn,
-          burnPerMin: sampled.window.burnPerMin,
-        }
-      : (fromPlan(plan.limits?.five_hour) ??
-        read("five_hour") ??
-        ("unknown" in sampled ? fromLast(sampled.last) : null));
-  let sevenDay: WindowView | null = null;
-  try {
-    sevenDay =
-      fromPlan(plan.limits?.seven_day) ??
-      read("seven_day") ??
-      lastWeekly(Date.now());
-  } catch {
-    // No readings to show.
-  }
-  const note =
-    "unknown" in sampled && (!fiveHour || fiveHour.stale)
-      ? sampled.unknown
-      : !sevenDay || !fiveHour
-        ? (plan.error ?? "the plan's limits aren't available for this login")
-        : undefined;
+  const view = (w: LimitWindow): WindowView | null => {
+    const s = state(w);
+    if (s && "live" in s && s.live) {
+      const { pct, resetsIn, capsIn, burnPerMin } = s.live;
+      return { pct, resetsIn, capsIn, burnPerMin };
+    }
+    const asked = fromPlan(plan.limits?.[w]);
+    // The account reports other windows but not this one.
+    if (!s && sampled.windows.length) return asked;
+    if (asked) return asked;
+    try {
+      return (
+        stored(w) ??
+        (w === "seven_day"
+          ? lastWeekly(account.id, Date.now())
+          : s && "last" in s
+            ? fromLast(s.last)
+            : null)
+      );
+    } catch {
+      return null;
+    }
+  };
+  const fiveHour = view("five_hour");
+  const sevenDay = view("seven_day");
+  const unknown = sampled.windows.flatMap((s) =>
+    "unknown" in s ? [s.unknown] : []
+  )[0];
+  let note: string | undefined;
+  if (!fiveHour && !sevenDay)
+    note =
+      plan.error ??
+      sampled.unknown ??
+      unknown ??
+      "the plan's limits aren't available for this login";
+  else if (unknown && (fiveHour?.stale || sevenDay?.stale)) note = unknown;
+  else if (plan.error) note = plan.error;
   return { fiveHour, sevenDay, note };
+}
+
+export interface AccountWindows extends UsageWindows {
+  id: string;
+  name: string;
+  enabled: boolean;
+}
+
+export async function accountWindows(): Promise<AccountWindows[]> {
+  return Promise.all(
+    listAccounts().map(async ({ id, name, enabled }) => ({
+      id,
+      name,
+      enabled,
+      ...(await usageWindows(id)),
+    }))
+  );
 }

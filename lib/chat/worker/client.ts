@@ -24,6 +24,7 @@ import {
   type WorkerCommand,
   type WorkerEvent,
 } from "./protocol";
+import { clearStartError, readStartError } from "./start-error";
 
 const execFileAsync = promisify(execFile);
 const START_TIMEOUT_MS = 20_000;
@@ -288,6 +289,9 @@ async function spawnWorker(sessionId: string): Promise<void> {
 
 const shellQuote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
 
+// The worker said why it couldn't start.
+export class StartRefused extends Error {}
+
 // Connects to the session's worker, starting one if none is running.
 export async function connectWorker(
   sessionId: string,
@@ -302,6 +306,7 @@ export async function connectWorker(
     await waitForExit(sessionId);
     removeStaleSocket(sessionId);
   }
+  clearStartError(sessionId);
   await spawnWorker(sessionId);
   const deadline = Date.now() + START_TIMEOUT_MS;
   let last: unknown;
@@ -312,6 +317,8 @@ export async function connectWorker(
     } catch (error) {
       last = error;
     }
+    const why = readStartError(sessionId);
+    if (why) throw new StartRefused(why);
   }
   throw new Error(
     `The chat worker didn't start: ${last instanceof Error ? last.message : String(last)}`

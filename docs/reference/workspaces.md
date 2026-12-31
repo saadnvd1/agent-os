@@ -132,3 +132,7 @@ AgentOS also ends tmux sessions it created (its `<agent>-<uuid>` and
 `aos-chat-<uuid>` names, or the `AGENTOS_SESSION_ID` it sets at launch) whose
 session no longer exists, and logs each as `[tmux-sweep]`. Sessions it didn't
 create are never touched. The sweep runs only in production mode (a dev or test instance shares the tmux server but not the database); `AGENTOS_TMUX_SWEEP=off` skips it.
+
+## Claude account
+
+A workspace runs its Claude agents on one account (`workspaces.account_id`, default `main`), managed in Settings and `/api/accounts`. The token is read from its reference when an agent process starts and lives only in that process's environment. It applies to chat and terminal sessions, orchestrators, reviews and other one-shot runs for the workspace. Routed providers and other agents never get it. `agent_starts` records which account each process started on; rate-limit readings and usage rows carry the account. Decision: [a Claude account per workspace](../decisions/2026-12-31-claude-account-per-workspace.md).

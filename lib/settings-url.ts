@@ -11,6 +11,7 @@ export const SETTINGS_SECTIONS = [
   "workspaces",
   "context",
   "models",
+  "accounts",
   "agent-roles",
   "devices",
   "shares",

@@ -102,16 +102,19 @@ it may do on its own, and the lines that always come back to you as asks.
   new permissions up at its handover to the new build.
 - **Brakes:** every start is refused, with the reason, while 4 sessions run in
   the workspace, after 6 starts in an hour (`orch_max_running` and
-  `orch_max_starts_per_hour` on `workspaces`), or when the account's 5-hour
-  usage window would run out before it resets. The window is sampled by
-  AgentOS's own agents (every rate-limit event a chat worker sees is stored in
-  `rate_limit_readings`) and by the terminal statusline's
-  `~/.claude/.context-cost/limits.json` (`AGENTOS_LIMITS_FILE` overrides);
-  whichever sampled last is used. Past 15 minutes without a sample the window
-  is unknown, and says so ("No agent has run since 7:58 PM, so usage isn't
-  sampled"). A start is then refused only if nothing was ever sampled or the
-  last value seen was 90% or more with its window not yet reset; otherwise it
-  goes ahead, and the agent it starts samples the window again. A brake writes one note and pauses only new starts.
+  `orch_max_starts_per_hour` on `workspaces`), or when a usage window of the
+  workspace's Claude account would run out before it resets, 5-hour or weekly.
+  Only the windows the account currently reports count: one missing from its
+  newest events is left out. Windows are sampled by AgentOS's own agents (every
+  rate-limit event a chat worker sees is stored in `rate_limit_readings`, per
+  account) and, for the Main account's 5-hour window, by the terminal
+  statusline's `~/.claude/.context-cost/limits.json` (`AGENTOS_LIMITS_FILE`
+  overrides); whichever sampled last is used. The weekly window is projected
+  only from 80%, over at least 6 observed hours. Past 15 minutes without a
+  sample a window is unknown, and says so ("No agent has run since 7:58 PM, so
+  usage isn't sampled"). A start is then refused only if the last value seen was
+  near the cap (90% for the 5-hour window, 100% for the weekly one) and its
+  window hasn't reset. A brake writes one note and pauses only new starts.
 - **Review and sign-off:** `review` runs a fresh `claude -p` on a
   symlink-free detached checkout of the PR's exact head commit. It loads no
   settings or MCP servers from anywhere (so nothing the PR ships runs), gets

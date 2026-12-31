@@ -35,6 +35,7 @@ export type WaitCode =
   | "after_any"
   | "after_claim"
   | "orch_paused"
+  | "account"
   | "window"
   | "load_red"
   | "load_amber"

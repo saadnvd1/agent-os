@@ -18,6 +18,7 @@ import { launchClaude, promptFileFor } from "../agents/launch";
 import * as fs from "fs";
 import { isPaused } from "../orchestrator/pause";
 import { brakesEnabled } from "../orchestrator/brakes";
+import { accountOffReason, workspaceAccountId } from "../accounts/resolve";
 import { readUsage, windowRefusal } from "../orchestrator/usage";
 import { inBackground } from "../async-operations";
 import { deleteQueued, enqueue, listQueue } from "../chat/queued";
@@ -47,7 +48,7 @@ const execFileAsync = promisify(execFile);
 
 const asError = (e: unknown) => (e instanceof Error ? e : new Error(String(e)));
 
-// The starts the orchestrator set going (a task it started) are held at launch by Pause and the usage window, which
+// The starts the orchestrator set going (a task it started) are held at launch by Pause, its Claude account and the usage windows, which
 // can change during a long setup or a restart. A task a person started
 // isn't the orchestrator's to hold.
 export function launchHold(sessionId: string): string | null {
@@ -61,7 +62,14 @@ export function launchHold(sessionId: string): string | null {
   if (!row) return null;
   if (isPaused(row.workspace_id))
     return `the orchestrator is paused by ${owner()}`;
-  const window = brakesEnabled() ? windowRefusal(readUsage()) : null;
+  const agent = db
+    .prepare(`SELECT agent_type FROM sessions WHERE id = ?`)
+    .get(sessionId) as { agent_type: string } | undefined;
+  if (agent && agent.agent_type !== "claude") return null;
+  const off = accountOffReason(row.workspace_id);
+  if (off) return off;
+  const account = workspaceAccountId(row.workspace_id);
+  const window = brakesEnabled() ? windowRefusal(readUsage({ account })) : null;
   return window ? `held by the brakes: ${window}` : null;
 }
 

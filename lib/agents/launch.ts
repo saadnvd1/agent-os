@@ -20,6 +20,9 @@ import {
   sessionProjectEnv,
   sessionRunningBrief,
 } from "../project-config/session";
+import { accountShell, sessionAccount } from "../accounts/resolve";
+import { recordAccountStart } from "../accounts/starts";
+import { getSessionRow } from "../accounts/session";
 
 const execFileAsync = promisify(execFile);
 const PROMPTS_DIR = agentosHome("prompts");
@@ -107,7 +110,12 @@ export async function launchClaude(opts: {
     model_provider: opts.provider ?? null,
   });
   const mcpFlags = routedMcpFlags(opts.provider);
-  const agent = `${UNSET_SERVER_ENV}export PATH=${shellQuote(AOS_BIN_DIR)}:"$HOME/.local/bin:$PATH"; ${routing.exportKey} ${provider.command} ${flags} ${mcpFlags}${CLAUDE_STATUS_SETTINGS_FLAG} --append-system-prompt-file ${shellQuote(briefFile)} "$(cat ${shellQuote(promptFile)})"; exec "\${SHELL:-/bin/sh}" -l`;
+  // Read in the pane's shell, like a provider's key, and only for Claude's
+  // own models.
+  const session = opts.provider ? null : getSessionRow(opts.sessionId);
+  const account = session ? sessionAccount(session) : null;
+  const signIn = account ? accountShell(account) : "";
+  const agent = `${UNSET_SERVER_ENV}export PATH=${shellQuote(AOS_BIN_DIR)}:"$HOME/.local/bin:$PATH"; ${routing.exportKey} ${signIn}${provider.command} ${flags} ${mcpFlags}${CLAUDE_STATUS_SETTINGS_FLAG} --append-system-prompt-file ${shellQuote(briefFile)} "$(cat ${shellQuote(promptFile)})"; exec "\${SHELL:-/bin/sh}" -l`;
   await execFileAsync(
     "tmux",
     [
@@ -122,6 +130,7 @@ export async function launchClaude(opts: {
     ],
     { cwd: opts.cwd, env: sessionBaseEnv() }
   );
+  if (account) recordAccountStart(opts.sessionId, account.id, "terminal");
   runInBackground(
     () => acceptTrustPrompt(opts.tmuxName),
     `trust-${opts.sessionId}`

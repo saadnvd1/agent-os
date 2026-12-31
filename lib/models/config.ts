@@ -32,7 +32,7 @@ import {
 
 // A name passed to `tv` or `security` as its own argument: no option, no
 // line break, nothing a shell would read.
-const refName = z
+export const refName = z
   .string()
   .trim()
   .min(1)

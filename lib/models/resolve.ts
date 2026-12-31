@@ -258,6 +258,8 @@ function routingEnv(p: ModelProvider, model: string): Record<string, string> {
       : {}),
     ANTHROPIC_BASE_URL: p.baseUrl!,
     [other]: "",
+    // Nor a Claude subscription's token from AgentOS's own environment.
+    CLAUDE_CODE_OAUTH_TOKEN: "",
     ANTHROPIC_DEFAULT_OPUS_MODEL: p.tiers?.opus ?? model,
     ANTHROPIC_DEFAULT_SONNET_MODEL: p.tiers?.sonnet ?? model,
     ANTHROPIC_DEFAULT_HAIKU_MODEL: p.tiers?.haiku ?? model,

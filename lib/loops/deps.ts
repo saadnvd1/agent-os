@@ -7,6 +7,7 @@ import { openBySubject, taskSubject, workSubject } from "../orchestrator/asks";
 import { taskHasOpenQuestion } from "../orchestrator/questions";
 import { isPaused } from "../orchestrator/pause";
 import { fetchRefs, repoOf } from "../orchestrator/repo";
+import { accountOffReason, workspaceAccountId } from "../accounts/resolve";
 import { readUsage, windowRefusal } from "../orchestrator/usage";
 import { activePause } from "../tasks/pause";
 import { analyse } from "./analyse";
@@ -108,7 +109,12 @@ export const defaultDeps: LoopDeps = {
       return { kind: "paused", reason: "the workspace is paused" };
     if (activePause(task.id))
       return { kind: "paused", reason: "the task is paused" };
-    const why = windowRefusal(readUsage());
+    if (task.agent_type === "claude") {
+      const off = accountOffReason(loop.workspaceId);
+      if (off) return { kind: "paused", reason: off };
+    }
+    const account = workspaceAccountId(loop.workspaceId);
+    const why = windowRefusal(readUsage({ account }));
     return why ? { kind: "usage-window", reason: why } : null;
   },
   waitingOnPerson: (task) => {

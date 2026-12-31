@@ -252,7 +252,7 @@ export const claudeDriver: ChatDriver = {
         },
       },
     });
-    const mapper = new ClaudeMapper();
+    const mapper = new ClaudeMapper(options.accountName);
     const trace = new SuggestionTrace(
       (line) => console.error(`${new Date().toISOString()} ${line}`),
       () => plan

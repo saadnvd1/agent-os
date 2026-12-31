@@ -67,6 +67,7 @@ export type Hold =
   | { code: "after_claim"; text: string }
   | { code: "orch_paused"; text: string }
   | { code: "window"; text: string }
+  | { code: "account"; text: string }
   | {
       code: MachineCode;
       text: string;
@@ -83,6 +84,7 @@ export const HOLD_ORDER: readonly WaitCode[] = [
   "after_any",
   "after_claim",
   "orch_paused",
+  "account",
   "window",
   "needs",
   "load_red",
@@ -99,6 +101,7 @@ const CLEARS_BY_ITSELF: Record<WaitCode, boolean> = {
   after_any: true,
   after_claim: true,
   orch_paused: false,
+  account: false,
   window: true,
   needs: false,
   load_red: true,

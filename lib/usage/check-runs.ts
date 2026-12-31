@@ -13,6 +13,8 @@ export interface RunUsage {
   model: string | null;
   // Where the model ran (lib/models); Anthropic when absent.
   provider?: string;
+  // The Claude account it ran on (lib/accounts); main when absent.
+  accountId?: string;
   inputTokens: number;
   cacheWriteTokens: number;
   cacheReadTokens: number;
@@ -97,8 +99,8 @@ export function recordCheckRun(
   const info = db
     .prepare(
       `INSERT INTO check_runs (workspace_id, session_id, label, pr_number, sha, kind, model, provider,
-       input_tokens, cache_write_tokens, cache_read_tokens, output_tokens, cost_usd, duration_ms, at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       input_tokens, cache_write_tokens, cache_read_tokens, output_tokens, cost_usd, duration_ms, at, account_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       target.workspaceId,
@@ -115,7 +117,8 @@ export function recordCheckRun(
       u.outputTokens,
       u.costUsd,
       u.durationMs,
-      at
+      at,
+      u.accountId ?? "main"
     );
   try {
     recordCheckRunCall(Number(info.lastInsertRowid), {
@@ -129,6 +132,7 @@ export function recordCheckRun(
       cache_write_tokens: u.cacheWriteTokens,
       cache_read_tokens: u.cacheReadTokens,
       output_tokens: u.outputTokens,
+      account_id: u.accountId,
       at,
     });
   } catch (e) {

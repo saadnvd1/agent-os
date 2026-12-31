@@ -64,6 +64,7 @@ import {
   releaseConversation,
   idleFreshDue,
 } from "../refresh";
+import { recordAccountStart } from "../../accounts/starts";
 import { recordCall, sessionContext } from "../../usage/calls";
 import { parseRateLimit, recordReadings } from "../../usage/rate-limits";
 import { compactContext } from "../compact-context";
@@ -197,6 +198,8 @@ export class ChatHost {
   // Its line, until the agent's next measure gives the size after.
   private compactedLine: Extract<ChatItem, { kind: "compacted" }> | null = null;
   private compactedBy = "threshold";
+  private readonly accountId?: string;
+  private readonly accountName?: string;
   // An idle orchestrator starting over (startOver).
   private staleRefresh: Staleness | null = null;
   readonly done: Promise<void>;
@@ -268,6 +271,7 @@ export class ChatHost {
         .filter(Boolean)
         .join("\n\n"),
       env,
+      accountName: extras.accountName,
       mcpServers: visuals
         ? { ...extras.mcpServers, [VISUALS_SERVER]: visuals }
         : extras.mcpServers,
@@ -285,6 +289,12 @@ export class ChatHost {
         ? undefined
         : () => compactContext(session.id),
     });
+    this.accountId = extras.accountId;
+    this.accountName = extras.accountName;
+    if (this.accountId)
+      this.ledger(() =>
+        recordAccountStart(session.id, extras.accountId!, "chat")
+      );
     this.suggestion = session.chat_suggestion ?? null;
     try {
       this.context = session.chat_context
@@ -441,7 +451,13 @@ export class ChatHost {
           );
         } else if (e.type === "rate_limit") {
           this.ledger(() =>
-            recordReadings(parseRateLimit(e.info), "event", this.session.id)
+            recordReadings(
+              parseRateLimit(e.info),
+              "event",
+              this.session.id,
+              Date.now(),
+              this.accountId
+            )
           );
         } else if (e.type === "usage_start") {
           // Too late once a turn was measured without it.
@@ -538,7 +554,8 @@ export class ChatHost {
         id: `error-${Date.now()}`,
         kind: "error",
         message: claudeAuthMessage(
-          error instanceof Error ? error.message : String(error)
+          error instanceof Error ? error.message : String(error),
+          this.accountName
         ),
         createdAt: Date.now(),
       });

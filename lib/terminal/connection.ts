@@ -17,6 +17,7 @@ import {
   newViewer,
   type Viewer,
 } from "./shared-attach";
+import { applyAccount } from "../accounts/terminal";
 
 /**
  * One /ws/terminal connection: a plain shell of its own, or a view of a
@@ -177,6 +178,8 @@ export function serveTerminal(
       }
       // Local sessions join the agent bus: who they are and where AgentOS is.
       if (spec.sessionId && !sshTarget) spec.env = agentEnv(spec.sessionId);
+      if (spec.sessionId && spec.command && !spec.attachOnly)
+        applyAccount(spec, !!sshTarget);
       // A linked machine's session attaches through its own AgentOS; ssh is
       // only for machines that aren't linked.
       const link = sshTarget ? hostLink(spec.hostId) : null;

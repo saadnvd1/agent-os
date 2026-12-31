@@ -6,6 +6,7 @@
 import { randomUUID } from "crypto";
 import { db, type Workspace } from "./db";
 import { clearForeignGroup } from "./session-groups/assignSessions";
+import { getAccount } from "./accounts/store";
 
 type WorkspaceRow = Omit<
   Workspace,
@@ -90,13 +91,17 @@ export function updateWorkspace(
     wakeTasksOnPR?: boolean;
     orchFullAccess?: boolean;
     mcpServers?: string[];
+    accountId?: string;
   }
 ): Workspace | null {
   const existing = getWorkspace(id);
   if (!existing) return null;
   const name = updates.name?.trim() || existing.name;
+  const accountId = updates.accountId ?? existing.account_id;
+  if (updates.accountId !== undefined && !getAccount(updates.accountId))
+    throw new Error("No such Claude account");
   db.prepare(
-    `UPDATE workspaces SET name = ?, collapsed = ?, sort_order = ?, max_running_tasks = ?, wake_tasks_on_pr = ?, orch_full_access = ?, orch_mcp_servers = ? WHERE id = ?`
+    `UPDATE workspaces SET name = ?, collapsed = ?, sort_order = ?, max_running_tasks = ?, wake_tasks_on_pr = ?, orch_full_access = ?, orch_mcp_servers = ?, account_id = ? WHERE id = ?`
   ).run(
     name,
     (updates.collapsed ?? existing.collapsed) ? 1 : 0,
@@ -105,6 +110,7 @@ export function updateWorkspace(
     (updates.wakeTasksOnPR ?? existing.wake_tasks_on_pr) ? 1 : 0,
     (updates.orchFullAccess ?? existing.orch_full_access) ? 1 : 0,
     JSON.stringify(serverNames(updates.mcpServers, existing.orch_mcp_servers)),
+    accountId,
     id
   );
   return getWorkspace(id);

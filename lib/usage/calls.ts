@@ -9,6 +9,8 @@ import { db } from "../db";
 import { ANTHROPIC } from "../models/roles";
 import { sessionRole } from "../models/session-role";
 import { ctxOf, weighted, type TokenRow } from "./weights";
+import { MAIN_ACCOUNT } from "../accounts/types";
+import { usedAccountId } from "../accounts/starts";
 import type { CallKind, CallRow, CallSource, CallUsage } from "./types";
 
 export type { CallKind, CallRow, CallSource, CallUsage };
@@ -61,10 +63,10 @@ export function upsertCall(r: CallRow): void {
   db.prepare(
     `INSERT INTO usage_calls (call_key, at, session_id, task_id, workspace_id, project_id,
        session_name, role, kind, agent_type, model, provider, input_tokens, cache_read_tokens,
-       cache_write_5m_tokens, cache_write_1h_tokens, output_tokens, ctx_tokens, source)
+       cache_write_5m_tokens, cache_write_1h_tokens, output_tokens, ctx_tokens, source, account_id)
      VALUES (@callKey, @at, @sessionId, @taskId, @workspaceId, @projectId, @sessionName, @role,
        @kind, @agentType, @model, @provider, @input, @cacheRead, @cacheWrite5m, @cacheWrite1h,
-       @output, @ctx, @source)
+       @output, @ctx, @source, @accountId)
      ON CONFLICT(call_key) DO UPDATE SET
        input_tokens = MAX(input_tokens, excluded.input_tokens),
        cache_read_tokens = MAX(cache_read_tokens, excluded.cache_read_tokens),
@@ -78,7 +80,7 @@ export function upsertCall(r: CallRow): void {
        project_id = COALESCE(project_id, excluded.project_id),
        session_name = COALESCE(session_name, excluded.session_name),
        role = COALESCE(role, excluded.role)`
-  ).run(r);
+  ).run({ ...r, accountId: r.accountId ?? MAIN_ACCOUNT });
 }
 
 export interface SessionContext {
@@ -89,6 +91,7 @@ export interface SessionContext {
   sessionName: string | null;
   role: string | null;
   provider: string;
+  accountId: string;
 }
 
 // Who a session's calls belong to. Read per call: a plan becomes
@@ -119,6 +122,7 @@ export function sessionContext(sessionId: string): SessionContext {
     sessionName: s?.name ?? null,
     role: s ? sessionRole(s) : null,
     provider: s?.model_provider ?? ANTHROPIC,
+    accountId: usedAccountId(sessionId),
   };
 }
 
@@ -136,6 +140,7 @@ export function recordCall(
     sessionName: ctx.sessionName,
     role: ctx.role,
     provider: ctx.provider,
+    accountId: ctx.accountId,
     ctx: 0,
     source,
   };
@@ -163,7 +168,7 @@ export function backfillCheckRuns(): number {
     .prepare(
       `SELECT c.id, c.workspace_id, c.session_id, c.label, c.kind, c.model, c.provider,
          c.input_tokens, c.cache_write_tokens, c.cache_read_tokens, c.output_tokens, c.at,
-         s.project_id FROM check_runs c LEFT JOIN sessions s ON s.id = c.session_id
+         c.account_id, s.project_id FROM check_runs c LEFT JOIN sessions s ON s.id = c.session_id
        WHERE NOT EXISTS (SELECT 1 FROM usage_calls u WHERE u.call_key = 'check_run:' || c.id)`
     )
     .all() as {
@@ -179,6 +184,7 @@ export function backfillCheckRuns(): number {
     cache_read_tokens: number;
     output_tokens: number;
     at: number;
+    account_id: string;
     project_id: string | null;
   }[];
   db.transaction(() => {
@@ -202,6 +208,7 @@ export function recordCheckRunCall(
     output_tokens: number;
     at: number;
     project_id?: string | null;
+    account_id?: string;
   }
 ): void {
   recordLooseCall({
@@ -223,6 +230,7 @@ export function recordCheckRunCall(
     cacheWrite1h: 0,
     output: c.output_tokens,
     source: "check_run",
+    accountId: c.account_id,
   });
 }
 

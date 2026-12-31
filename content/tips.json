@@ -538,6 +538,16 @@
         "anchor": "scratch-notes"
       },
       "added": "2026-11-20"
+    },
+    {
+      "id": "claude-accounts",
+      "title": "A Claude account per workspace",
+      "body": "Add your other subscription under Settings, then Claude accounts, and pick it for a workspace. Usage shows each account's limits.",
+      "guide": {
+        "file": "sessions",
+        "anchor": "claude-accounts"
+      },
+      "added": "2026-12-31"
     }
   ]
 }

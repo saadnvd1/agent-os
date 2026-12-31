@@ -70,6 +70,8 @@ export function useUpdateWorkspace() {
       orchFullAccess?: boolean;
       // MCP servers its orchestrator may use, by name.
       mcpServers?: string[];
+      // The Claude account its agents start on.
+      accountId?: string;
     }) =>
       json(
         await fetch(`/api/workspaces/${id}`, {
@@ -84,6 +86,7 @@ export function useUpdateWorkspace() {
       wakeTasksOnPR,
       orchFullAccess,
       mcpServers,
+      accountId,
       ...updates
     }) => {
       await queryClient.cancelQueries({ queryKey: workspaceKeys.list() });
@@ -108,6 +111,7 @@ export function useUpdateWorkspace() {
                 ...(mcpServers !== undefined && {
                   orch_mcp_servers: mcpServers,
                 }),
+                ...(accountId !== undefined && { account_id: accountId }),
               }
             : w
         )

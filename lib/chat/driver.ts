@@ -48,6 +48,8 @@ export interface ChatStartOptions {
   // Extra instructions appended to the provider's own system prompt.
   systemAppend?: string;
   env: Record<string, string>;
+  // Its Claude account, when it signs in with a token of its own.
+  accountName?: string;
   // Tools served in-process for this conversation, and tools it may use
   // without asking.
   mcpServers?: Record<string, McpServerConfig>;

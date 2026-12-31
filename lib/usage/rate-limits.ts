@@ -7,6 +7,7 @@
  */
 
 import { db } from "../db";
+import { MAIN_ACCOUNT } from "../accounts/types";
 import { weighted, type TokenRow } from "./weights";
 import { readUsageConfig } from "./config";
 
@@ -93,16 +94,17 @@ export function recordReadings(
   readings: Reading[],
   source: string,
   sessionId: string | null = null,
-  at = Date.now()
+  at = Date.now(),
+  account = MAIN_ACCOUNT
 ): number {
   let added = 0;
   for (const r of readings) {
     const last = db
       .prepare(
         `SELECT id, at, utilization, resets_at, status FROM rate_limit_readings
-         WHERE window = ? ORDER BY id DESC LIMIT 1`
+         WHERE account_id = ? AND window = ? ORDER BY id DESC LIMIT 1`
       )
-      .get(r.window) as
+      .get(account, r.window) as
       | {
           id: number;
           at: number;
@@ -125,8 +127,8 @@ export function recordReadings(
       continue;
     }
     db.prepare(
-      `INSERT INTO rate_limit_readings (at, window, utilization, raw, resets_at, status, session_id, source)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO rate_limit_readings (at, window, utilization, raw, resets_at, status, session_id, source, account_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(
       at,
       r.window,
@@ -135,7 +137,8 @@ export function recordReadings(
       r.resetsAt,
       r.status,
       sessionId,
-      source
+      source,
+      account
     );
     added++;
   }
@@ -152,14 +155,16 @@ export interface WindowReading {
 
 export function lastReading(
   window: LimitWindow,
-  before = Number.MAX_SAFE_INTEGER
+  before = Number.MAX_SAFE_INTEGER,
+  account = MAIN_ACCOUNT
 ): { at: number; utilization: number; resetsAt: number | null } | null {
   const r = db
     .prepare(
       `SELECT at, utilization, resets_at FROM rate_limit_readings
-       WHERE window = ? AND at <= ? ORDER BY at DESC, id DESC LIMIT 1`
+       WHERE account_id = ? AND window = ? AND at <= ?
+       ORDER BY at DESC, id DESC LIMIT 1`
     )
-    .get(window, before) as
+    .get(account, window, before) as
     { at: number; utilization: number; resets_at: number | null } | undefined;
   return r
     ? { at: r.at, utilization: r.utilization, resetsAt: r.resets_at }
@@ -171,16 +176,18 @@ export function lastReading(
 // is fitted to. Empty when there are none.
 export function windowSamples(
   window: LimitWindow,
-  spanMs = 3_600_000
+  spanMs = 3_600_000,
+  account = MAIN_ACCOUNT
 ): { resetsAt: number | null; samples: [number, number][] } {
-  const newest = lastReading(window);
+  const newest = lastReading(window, undefined, account);
   if (!newest) return { resetsAt: null, samples: [] };
   const rows = db
     .prepare(
       `SELECT at, utilization FROM rate_limit_readings
-       WHERE window = ? AND resets_at IS ? AND at >= ? ORDER BY at, id`
+       WHERE account_id = ? AND window = ? AND resets_at IS ? AND at >= ?
+       ORDER BY at, id`
     )
-    .all(window, newest.resetsAt, newest.at - spanMs) as {
+    .all(account, window, newest.resetsAt, newest.at - spanMs) as {
     at: number;
     utilization: number;
   }[];
@@ -191,22 +198,27 @@ export function windowSamples(
 }
 
 // When any agent call was last recorded.
-export function lastAgentActivity(): number | null {
-  const r = db.prepare(`SELECT MAX(at) AS at FROM usage_calls`).get() as {
-    at: number | null;
-  };
+export function lastAgentActivity(account = MAIN_ACCOUNT): number | null {
+  const r = db
+    .prepare(`SELECT MAX(at) AS at FROM usage_calls WHERE account_id = ?`)
+    .get(account) as { at: number | null };
   return r.at;
 }
 
 const WEEK = 7 * 24 * 3600 * 1000;
 
-export function weightedBetween(from: number, to: number): number {
+export function weightedBetween(
+  from: number,
+  to: number,
+  account = MAIN_ACCOUNT
+): number {
   const rows = db
     .prepare(
       `SELECT model, provider, input_tokens, cache_read_tokens, cache_write_5m_tokens,
-         cache_write_1h_tokens, output_tokens FROM usage_calls WHERE at > ? AND at <= ?`
+         cache_write_1h_tokens, output_tokens FROM usage_calls
+       WHERE account_id = ? AND at > ? AND at <= ?`
     )
-    .all(from, to) as TokenRow[];
+    .all(account, from, to) as TokenRow[];
   let t = 0;
   for (const r of rows) t += weighted(r);
   return t;
@@ -215,12 +227,16 @@ export function weightedBetween(from: number, to: number): number {
 // The weekly percent now, worked out from the last real reading: the usage
 // recorded in the week up to that reading stands for its percent, so the
 // week up to now stands for this one. Null before any reading.
-export function estimateWeekly(now: number): WindowReading | null {
-  const last = lastReading("seven_day", now);
+export function estimateWeekly(
+  now: number,
+  account = MAIN_ACCOUNT
+): WindowReading | null {
+  const last = lastReading("seven_day", now, account);
   if (!last || last.utilization <= 0) return null;
-  const then = weightedBetween(last.at - WEEK, last.at);
+  const then = weightedBetween(last.at - WEEK, last.at, account);
   if (then <= 0) return null;
-  const pct = (weightedBetween(now - WEEK, now) / then) * last.utilization;
+  const pct =
+    (weightedBetween(now - WEEK, now, account) / then) * last.utilization;
   return {
     pct: Math.round(pct * 10) / 10,
     resetsAt: last.resetsAt,
@@ -233,9 +249,10 @@ export function estimateWeekly(now: number): WindowReading | null {
 // estimate, labelled.
 export function currentWindow(
   window: LimitWindow,
-  now = Date.now()
+  now = Date.now(),
+  account = MAIN_ACCOUNT
 ): WindowReading | null {
-  const last = lastReading(window, now);
+  const last = lastReading(window, now, account);
   const maxAge =
     window === "five_hour"
       ? 30 * 60_000
@@ -250,6 +267,6 @@ export function currentWindow(
       at: last.at,
       estimated: false,
     };
-  if (window === "seven_day") return estimateWeekly(now);
+  if (window === "seven_day") return estimateWeekly(now, account);
   return null;
 }

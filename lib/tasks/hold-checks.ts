@@ -10,6 +10,7 @@ import { getProject } from "../projects";
 import { isRemoteHost } from "../hosts";
 import { isPaused } from "../orchestrator/pause";
 import { brakesEnabled } from "../orchestrator/brakes";
+import { accountOffReason, workspaceAccountId } from "../accounts/resolve";
 import { readUsage, windowRefusal } from "../orchestrator/usage";
 import { localView, machineCapabilities } from "../load/machines";
 import { DEFAULT_PRIORITY, type Priority } from "./schedule-types";
@@ -20,12 +21,13 @@ import { afterLabel, afterMet, hasFinished } from "./queue-rows";
 import type { QueueRow } from "./queue-types";
 import type { PauseBy } from "./schedule-types";
 
-// Why an automatic start has to wait: the orchestrator's Pause, then the
-// usage window. A start now by a person isn't held, and a plan-only start
-// is held by Pause alone.
+// Why an automatic start has to wait: the orchestrator's Pause, a Claude
+// account that's turned off, then its usage windows. A start now by a person
+// isn't held here, and the windows don't hold a plan-only start.
 export function autoHolds(
   workspaceId: string | null,
-  planOnly = false
+  planOnly = false,
+  agentType: string | null = null
 ): Hold[] {
   const out: Hold[] = [];
   if (workspaceId && isPaused(workspaceId))
@@ -33,16 +35,23 @@ export function autoHolds(
       code: "orch_paused",
       text: "Waiting: the orchestrator is paused",
     });
+  const claude = (agentType ?? "claude") === "claude";
+  const off = claude ? accountOffReason(workspaceId) : null;
+  if (off) out.push({ code: "account", text: `Waiting: ${off}` });
   if (planOnly) return out;
-  const window = brakesEnabled() ? windowRefusal(readUsage()) : null;
+  const window =
+    brakesEnabled() && claude
+      ? windowRefusal(readUsage({ account: workspaceAccountId(workspaceId) }))
+      : null;
   if (window) out.push({ code: "window", text: `Waiting: ${window}` });
   return out;
 }
 
 export const autoHold = (
   workspaceId: string | null,
-  planOnly = false
-): Hold | null => autoHolds(workspaceId, planOnly)[0] ?? null;
+  planOnly = false,
+  agentType: string | null = null
+): Hold | null => autoHolds(workspaceId, planOnly, agentType)[0] ?? null;
 
 // `after X`: the task it waits on hasn't finished.
 export function afterHold(r: QueueRow): Hold | null {
@@ -131,6 +140,6 @@ export function resumeHoldFor(s: Session, actor: PauseBy): string | null {
   if (load) return load;
   if (actor !== "orchestrator") return null;
   const ws = s.project_id ? getProject(s.project_id)?.workspace_id : null;
-  const hold = autoHold(ws ?? null);
+  const hold = autoHold(ws ?? null, false, s.agent_type);
   return hold ? holdReason(hold) : null;
 }

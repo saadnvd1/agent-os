@@ -4,10 +4,10 @@ import { realDeps, nightly, exclusive, usageBusy } from "@/lib/usage/nightly";
 import { loadBaseline, SUPPORTING_LABELS } from "@/lib/usage/ratchet";
 import { loadRollups, spanOf } from "@/lib/usage/rollup";
 import { db } from "@/lib/db";
-import { usageWindows } from "@/lib/usage/windows";
+import { accountWindows } from "@/lib/usage/windows";
 
 // GET /api/usage/rollups - the daily rollups (newest last), their total, the
-// ratchet's baseline and thresholds, open alerts, and the account's windows.
+// ratchet's baseline and thresholds, open alerts, and each account's windows (`windows` is main's).
 export async function GET() {
   const rollups = loadRollups(30);
   const alerts = db
@@ -15,6 +15,7 @@ export async function GET() {
       `SELECT kind, opened_at AS openedAt, message FROM usage_alerts WHERE cleared_at IS NULL`
     )
     .all();
+  const accounts = await accountWindows();
   return NextResponse.json({
     rollups,
     total: spanOf(rollups),
@@ -22,7 +23,8 @@ export async function GET() {
     labels: SUPPORTING_LABELS,
     config: readUsageConfig(),
     alerts,
-    windows: await usageWindows(),
+    windows: accounts[0],
+    accounts,
   });
 }
 
