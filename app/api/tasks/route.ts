@@ -1,3 +1,4 @@
+import { matchCarried } from "@/lib/accounts/carried";
 import { parseOverride } from "@/lib/models/resolve";
 import { NextRequest, NextResponse } from "next/server";
 import { createTask, listTasks, movedTasks, type TaskView } from "@/lib/tasks";
@@ -67,8 +68,11 @@ export async function POST(request: NextRequest) {
       priority,
       machine,
       orchestrated,
+      homeAccount,
     } = await request.json();
     if (id !== undefined && !isSessionId(id)) throw new Error("Bad task id");
+    // Before anything is cloned or made: refused with no account for it.
+    const home = agent && agent !== "claude" ? null : matchCarried(homeAccount);
     const pid =
       project && typeof project === "object"
         ? (await ensureProject(project as ProjectRef)).id
@@ -105,6 +109,7 @@ export async function POST(request: NextRequest) {
       view: startView(view),
       startedVia: "person" as const,
       startedByDevice: callingDevice(request) ?? undefined,
+      homeAccount: home,
     };
     if (id !== undefined) {
       // An orchestrator's task is held for the paired device that sent it,

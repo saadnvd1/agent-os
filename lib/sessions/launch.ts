@@ -17,6 +17,9 @@ import { isDiscoveredModel } from "../chat/discovered-models";
 import { parseOverride, resolveRole, setSessionModel } from "../models/resolve";
 import { ANTHROPIC } from "../models/roles";
 import { joinCrew } from "./crew";
+import { carriedName, keepHomeAccount } from "../accounts/carried";
+import { workspaceAccount } from "../accounts/resolve";
+import type { ClaudeAccount } from "../accounts/types";
 import { prepareRoleStart } from "../models/agent-binding";
 import { isAgentRole, roleBrief, type AgentRole } from "../models/agent-roles";
 import { getProject } from "../projects";
@@ -98,6 +101,8 @@ export interface LaunchInput {
   useFallback?: boolean;
   // The user's group it starts in (lib/session-groups).
   groupId?: string;
+  // This machine's account for the one a sending machine carried.
+  homeAccount?: ClaudeAccount | null;
 }
 
 export interface Launched {
@@ -254,6 +259,12 @@ async function launch(input: LaunchInput, id: string): Promise<Launched> {
       throw new Error(`Images and files can't be sent to ${link.hostName} yet`);
     const started = await startOnPeer(link, {
       id,
+      homeAccount:
+        input.agentType === "claude" && !input.model?.includes("/")
+          ? carriedName(
+              workspaceAccount(scratch ? home : (project?.workspace_id ?? null))
+            )
+          : undefined,
       project: scratch ? null : (project ?? null),
       ref: carried && project ? await projectRef(project) : undefined,
       folder,
@@ -379,6 +390,7 @@ async function launch(input: LaunchInput, id: string): Promise<Launched> {
     id
   );
   setHome(id, home);
+  if (agentType === "claude") keepHomeAccount(id, input.homeAccount ?? null);
   if (input.agentRole)
     joinCrew(id, input.agentRole, {
       crewId: input.crewId,

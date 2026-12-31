@@ -5,6 +5,9 @@
  * used here are kept, checked and cleaned.
  */
 
+import { MOVING_TEXT } from "../accounts/pending";
+import { clearUnlistedWaits } from "../accounts/mirrored";
+import { keepMirrored, type AccountReport } from "../accounts/mirrored";
 import type { TmuxSessionInfo } from "../status-detector";
 import { isValidTmuxName } from "./attach";
 import { syncPeerMirrors } from "./peer-sync";
@@ -31,6 +34,8 @@ export interface PeerSession {
   prUrl: string | null;
   prNumber: number | null;
   prStatus: "open" | "merged" | "closed" | null;
+  // What it says of its Claude account (lib/accounts/mirrored), as sent.
+  account: AccountReport;
 }
 
 const ID = /^[A-Za-z0-9-]{1,64}$/;
@@ -151,6 +156,12 @@ export function toPeerSession(
       prUrl && PR_STATUS.has(String(raw.pr_status))
         ? (raw.pr_status as PeerSession["prStatus"])
         : null,
+    account: {
+      accountName: text(raw.account_name, 60) || null,
+      accountHold:
+        text(raw.account_hold) || (raw.account_pending ? MOVING_TEXT : null),
+      accountHoldUntil: num(raw.account_hold_until) || null,
+    },
   };
 }
 
@@ -179,6 +190,11 @@ async function refreshManaged(link: HostLink): Promise<void> {
     .map((s) => ({ ...s, state: peerStatus(link.hostId, s.id) }));
   managed.set(link.hostId, list);
   syncPeerMirrors(link.hostId, list, askedAt);
+  for (const s of list) keepMirrored(link.hostId, s.id, s.account);
+  clearUnlistedWaits(
+    link.hostId,
+    list.map((s) => s.id)
+  );
 }
 
 /**

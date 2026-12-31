@@ -117,6 +117,7 @@ async function moveOut(session: Session, hostId: string): Promise<Session> {
   const bundle = await exportOrResume(session.id, link.hostName);
   stepProgress(session.id, "arrive");
   let there: Session;
+  await client.noteAccountSupport(link, bundle.homeAccount);
   try {
     ({ session: there } = await client.importBundle(link, bundle));
   } catch (err) {

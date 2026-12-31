@@ -10,6 +10,8 @@ import type { MachineView } from "./schedule";
 const startedOn: (string | undefined)[] = [];
 // Linked machines whose clone can't resolve the base.
 let lacksBase = new Set<string>();
+// Linked machines with no account of the task's name.
+let lacksAccount = new Set<string>();
 let peers: string[] = [];
 
 vi.mock("@/lib/tasks", async (importOriginal) => ({
@@ -23,6 +25,10 @@ vi.mock("@/lib/tasks", async (importOriginal) => ({
     if (o.hostId && lacksBase.has(o.hostId))
       throw new Error(
         `${o.hostId}: Failed to create worktree: git worktree add failed: fatal: invalid reference: feature/chat-integrations`
+      );
+    if (o.hostId && lacksAccount.has(o.hostId))
+      throw new Error(
+        `${o.hostId} has no Claude account named "Second", which this work runs on.`
       );
     insertSessionRow(db, {
       id: o.id as string,
@@ -122,6 +128,7 @@ function queue(baseBranch = "feature/chat-integrations") {
 beforeEach(() => {
   startedOn.length = 0;
   lacksBase = new Set();
+  lacksAccount = new Set();
   peers = [];
   machine = view("red");
   resetMachineStarts();
@@ -171,5 +178,22 @@ describe("a placed start whose machine can't resolve the base", () => {
     await tick();
     expect(rowOf(id).status).toBe("started");
     expect(startedOn[startedOn.length - 1]).toBeUndefined();
+  });
+});
+
+describe("a placed start whose machine has no account of the task's name", () => {
+  it("stays queued, and starts here once there's room", async () => {
+    peers = ["box"];
+    lacksAccount = new Set(["box"]);
+    const id = queue();
+    await tick();
+    await tick();
+    expect(startedOn.filter(Boolean)).toEqual(["box"]);
+    expect(rowOf(id)).toMatchObject({ status: "queued", attempts: 0 });
+    expect(rowOf(id).error).toMatch(/box has no usable Claude account/);
+    machine = view("green");
+    await tick();
+    expect(rowOf(id).status).toBe("started");
+    forgetBaseMisses(id);
   });
 });

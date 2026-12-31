@@ -558,6 +558,16 @@
         "anchor": "moving-to-another-account"
       },
       "added": "2026-12-31"
+    },
+    {
+      "id": "claude-accounts-linked",
+      "title": "The same account on your other computers",
+      "body": "Give a linked computer a Claude account with the same name, and work you send there runs on it.",
+      "guide": {
+        "file": "sessions",
+        "anchor": "accounts-on-linked-machines"
+      },
+      "added": "2026-12-31"
     }
   ]
 }

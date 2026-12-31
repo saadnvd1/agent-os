@@ -5,6 +5,7 @@
  */
 
 import { db } from "../db";
+import { pendingSql } from "./pending";
 
 // "refused": a continue was refused too, so only the reset releases it.
 // "retry": its agent failed to start, and is tried again at `until`.
@@ -105,13 +106,7 @@ export function forgetAccountState(sessionId: string): void {
 export function accountPending(sessionId: string): boolean {
   return !!(
     db
-      .prepare(
-        `SELECT EXISTS (SELECT 1 FROM session_accounts WHERE session_id = @sid
-             AND (hold_kind IS NOT NULL OR (moving = 1 AND EXISTS
-               (SELECT 1 FROM chat_queue WHERE session_id = @sid))))
-           OR EXISTS (SELECT 1 FROM chat_queue WHERE session_id = @sid
-             AND id LIKE 'user-continue-%') AS pending`
-      )
+      .prepare(`SELECT ${pendingSql("@sid")} AS pending`)
       .get({ sid: sessionId }) as { pending: number }
   ).pending;
 }

@@ -13,7 +13,8 @@ export function resetAccounts(): void {
      DELETE FROM rate_limit_readings; DELETE FROM agent_starts;
      DELETE FROM account_refusals; DELETE FROM session_accounts;
      DELETE FROM account_fills; DELETE FROM account_moves;
-     DELETE FROM chat_queue;`
+     DELETE FROM chat_queue; DELETE FROM session_home_accounts;
+     DELETE FROM mirror_accounts;`
   );
   for (const key of ["spill", "move_at_pct", "background_wait_minutes"])
     putSetting(`accounts.${key}`, null);

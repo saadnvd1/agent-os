@@ -4,6 +4,9 @@
  * drops it.
  */
 
+import { keepHomeAccount } from "../accounts/carried";
+import { accountReport } from "../accounts/mirrored";
+import type { ClaudeAccount } from "../accounts/types";
 import { taskCosts } from "../usage/calls";
 import {
   parseOverride,
@@ -120,6 +123,11 @@ export interface TaskView {
   // the "plan written" line it would have been told.
   heldFrom?: string | null;
   planNote?: string | null;
+  // The Claude account it runs on and why it waits for one, for a linked
+  // machine's mirror (lib/accounts/mirrored).
+  accountName?: string | null;
+  accountHold?: string | null;
+  accountHoldUntil?: number | null;
 }
 
 export async function createTask(opts: {
@@ -175,6 +183,8 @@ export async function createTask(opts: {
   // Another machine placed this plan here and decides what follows it: the
   // task plans, then waits for that machine (implies planOnly).
   planWaits?: boolean;
+  // This machine's account for the one the sending machine carried.
+  homeAccount?: ClaudeAccount | null;
 }): Promise<Session> {
   if (opts.id) {
     const existing = queries.getSession(db).get(opts.id) as Session | undefined;
@@ -370,6 +380,7 @@ async function startTask(
       agent === "claude" ? null : (opts.effort ?? null),
       id
     );
+    keepHomeAccount(id, opts.homeAccount ?? null);
     setTask(db, id, {
       task_prompt: prompt,
       task_brief: buildTaskBrief({
@@ -530,6 +541,7 @@ export async function taskView(session: Session): Promise<TaskView> {
     lastActiveAt: session.held_by_device ? lastActiveOf(session) : undefined,
     heldFrom: session.held_by_device ? (session.held_from ?? null) : null,
     planNote: session.held_by_device ? (session.plan_note ?? null) : null,
+    ...accountReport(session),
   };
 }
 

@@ -5,6 +5,7 @@
  * holds a slot never waits on its own children.
  */
 
+import { carriedHome } from "../accounts/resolve";
 import os from "os";
 import { randomUUID } from "crypto";
 import { db, queries, type Session } from "../db";
@@ -217,6 +218,7 @@ async function startChild(childId: string): Promise<void> {
       view: "chat",
       parentSessionId: parent.id,
       startedVia: "session",
+      homeAccount: carriedHome(parent.id),
     });
     db.prepare(
       `UPDATE sessions SET conductor_session_id = ?, model_provider = ? WHERE id = ?`

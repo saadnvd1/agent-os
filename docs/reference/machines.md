@@ -90,6 +90,9 @@ WebSockets with the link's device token, and only ever connects out to it.
   arrive there as yours.
 - The orchestrator asks that machine for a linked task's screen before
   clearing it; a screen it can't get counts as possibly blocked.
+- A session or task sent there runs on its Claude account of the same name as
+  the one it has here, or is refused; its account and any wait for one show
+  here ([accounts on linked machines](../decisions/2026-12-31-accounts-on-linked-machines.md)).
 - ssh stays for machines that aren't linked. A row that can't be opened
   (the machine unreachable, a name tmux can't attach) is greyed out and says why.
 

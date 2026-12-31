@@ -29,7 +29,8 @@ import {
 } from "./queue-types";
 import { setPlacement, setTask } from "../db/session-parts";
 import { isBaseUnresolvable } from "../worktree-base";
-import { forgetBaseMisses, noteBaseMiss } from "./base-misses";
+import { isAccountRefusal } from "../accounts/carried";
+import { forgetBaseMisses, noteBaseMiss, noteHostMiss } from "./base-misses";
 
 // Tells the orchestrator that queued it that it started.
 export function announce(
@@ -200,6 +201,16 @@ export async function startRow(
       patch(r.id, {
         status: "queued",
         error: `${placed.name} couldn't find base ${base}; starting it elsewhere`,
+      });
+      return "retry";
+    }
+    // Nor is one without the task's Claude account.
+    if (placed && isRemoteHost(placed.hostId) && isAccountRefusal(message)) {
+      const why = `${placed.name} has no usable Claude account of the name this task runs on`;
+      noteHostMiss(r.id, placed.hostId, why);
+      patch(r.id, {
+        status: "queued",
+        error: `${why}; starting it elsewhere`,
       });
       return "retry";
     }

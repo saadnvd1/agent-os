@@ -105,6 +105,20 @@ export async function requireCapability(
     );
 }
 
+// A machine that predates carried accounts ignores the name and runs the work
+// on its own setup: said in the log, not refused, so it isn't all blocked.
+export async function noteAccountSupport(
+  link: HostLink,
+  account: string | undefined
+): Promise<void> {
+  if (!account) return;
+  const answer = await list(link).catch(() => null);
+  if (answer && !answer.capabilities?.includes("task-account-1"))
+    console.warn(
+      `[accounts] ${link.hostName} can't take a task's Claude account yet: it runs on that machine's own setup`
+    );
+}
+
 export const start = (link: HostLink, body: object) =>
   postIdempotent<{ session: Session }>(link, LIST, body, TIMEOUT.start);
 

@@ -24,8 +24,12 @@ export interface AccountView {
   enabled: boolean;
   spill: boolean;
   reference: string | null;
+  kind: "tokenvault" | "keychain" | null;
+  // A tokenvault reference's two parts, or a Keychain one's.
   project: string | null;
   desc: string | null;
+  service: string | null;
+  account: string | null;
   workspaces: { id: string; name: string }[];
 }
 

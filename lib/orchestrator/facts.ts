@@ -4,6 +4,7 @@
  * read this.
  */
 
+import { mirroredWait } from "../accounts/mirrored";
 import { accountPending } from "../accounts/session-state";
 import { groupNames } from "../session-groups/store";
 import { db, type Session } from "../db";
@@ -127,6 +128,13 @@ export async function statusOf(s: Session): Promise<{
           activity: "quick change: the orchestrator is editing it",
           needsInput: false,
         };
+  // Waiting for an account there isn't idle, whatever its chat shows.
+  if (hostLink(s.host_id) && mirroredWait(s.id))
+    return {
+      status: "running",
+      activity: "waiting for a Claude account",
+      needsInput: false,
+    };
   // A linked machine's chat isn't in this machine's store: that machine's
   // word, and unknown counts as busy.
   if (s.view === "chat" && hostLink(s.host_id)) {
