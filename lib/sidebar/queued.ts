@@ -138,7 +138,9 @@ export function queueMenu(
 // What each menu action asks of /api/tasks/queue/[id].
 export function queueRequest(
   id: string,
-  action: QueueMenuAction
+  action: QueueMenuAction,
+  // Start although the project's before_acting command said no.
+  goAhead = false
 ): { url: string; init: RequestInit } {
   const url = `/api/tasks/queue/${encodeURIComponent(id)}`;
   if (action === "remove") return { url, init: { method: "DELETE" } };
@@ -147,7 +149,7 @@ export function queueRequest(
     init: {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action }),
+      body: JSON.stringify(goAhead ? { action, goAhead } : { action }),
     },
   };
 }

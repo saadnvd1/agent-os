@@ -29,6 +29,8 @@ export interface RunDeps {
     onSession: (sessionId: string) => void
   ) => Promise<Started>;
   stillRunning: (schedule: Schedule, run: ScheduleRun) => Promise<boolean>;
+  // Why the project's before_acting command holds this run, or null.
+  held?: (schedule: Schedule) => Promise<string | null>;
   // A failure the first time it happens; "paused" when the schedule turned
   // itself off because its session is gone.
   notify: (schedule: Schedule, why: string, paused?: boolean) => void;
@@ -99,15 +101,18 @@ export async function runSlot(
     return done("failed", why);
   };
 
-  // A recurring run skips while paused; a one-off has only this run, so it's
-  // held like a brake and runs once the workspace resumes.
-  const paused = (): RunResult => {
-    if (!oneOff)
-      return done("skipped", joined(caughtUp, "paused with the orchestrator"));
-    const detail = "held: paused with the orchestrator";
-    brakeRun(runId, detail);
-    return { runId, outcome: "skipped", detail, sessionId: null };
+  // A recurring run that can't go now is skipped; a one-off has only this
+  // run, so it's held like a brake and runs once whatever holds it lifts.
+  const holdBack = (skipped: string, waiting: string): RunResult => {
+    if (!oneOff) return done("skipped", joined(caughtUp, skipped));
+    brakeRun(runId, waiting);
+    return { runId, outcome: "skipped", detail: waiting, sessionId: null };
   };
+  const paused = (): RunResult =>
+    holdBack(
+      "paused with the orchestrator",
+      "held: paused with the orchestrator"
+    );
 
   // Its session is gone and won't come back: the schedule turns itself off
   // and says so once, instead of failing every slot.
@@ -145,7 +150,14 @@ export async function runSlot(
     }
   }
 
-  // Again: Saad may have paused while the overlap check waited.
+  let said: string | null;
+  try {
+    said = (await deps.held?.(schedule)) ?? null;
+  } catch (error) {
+    said = `couldn't ask the project: ${message(error)}`;
+  }
+  if (said) return holdBack(`held: ${said}`, `held: ${said}`);
+  // Again: Saad may have paused while the checks above waited.
   if (pausedFor(schedule)) return paused();
   try {
     const started = await deps.start(schedule, (id) =>

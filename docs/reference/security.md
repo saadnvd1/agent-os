@@ -229,3 +229,7 @@ The seed (`scripts/screenshots/seed.ts`) needs git and tmux, and works on macOS
 and Linux. `AGENTOS_DEMO_ROOT` (default `/tmp/agentos-demo`) and
 `AGENTOS_DEMO_PORT` move it; keep the root short, as tmux socket paths are
 limited to about 100 characters.
+
+## The before_acting command
+
+[`before_acting`](project-config.md#ask-before-acting) runs code from a project's default branch on your machine, with your user's rights, without anyone starting a session. Whoever can merge to that branch can add or change it; in a fast project that includes a task whose named checks pass, without a review. Such a change can run code within minutes and can hold the project's automatic work (the workspace's, with `"for": "workspace"`). It can't approve anything: exit 0 only means the usual gates apply. The orchestrator gets an event when the setting appears, changes or disappears. Keep it in a project with reviews if that matters. The command gets no AgentOS secrets, but with `HOME` it can read your files.

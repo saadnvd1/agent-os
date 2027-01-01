@@ -9,6 +9,7 @@
  */
 
 import { endPauseOnFinish } from "../tasks/pause-hold";
+import { requireGo } from "../before-acting/askProject";
 import { db, queries, type Session } from "../db";
 import { endSessionAgent } from "../sessions/end";
 import { clearQueue } from "../chat/queued";
@@ -95,6 +96,11 @@ async function mergeThroughGates(
     throw new Error(
       `${s.name} has an open PR (#${pr.number}) and the orchestrator is paused: nothing merges until it resumes.`
     );
+  await requireGo({
+    projectId: s.project_id,
+    what: "a done with a merge",
+    fresh: true,
+  });
   const verdict = await judge(w, s, {
     count: opts.by === "orchestrator",
   });

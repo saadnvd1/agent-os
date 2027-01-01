@@ -1,3 +1,4 @@
+import { heldResponse } from "@/lib/before-acting/response";
 import { NextResponse } from "next/server";
 import { doneSession, getDoneTarget } from "@/lib/done";
 import { withinDeadline } from "@/lib/done/deadline";
@@ -40,6 +41,8 @@ export async function POST(
     // A done that threw before it started has nothing left to hold.
     if (!(error instanceof Error) || !/taking longer/.test(error.message))
       running.delete(id);
+    const held = heldResponse(error);
+    if (held) return held;
     const message = error instanceof Error ? error.message : String(error);
     return NextResponse.json({ error: message }, { status: 409 });
   }

@@ -13,6 +13,12 @@
  * database, so it survives a restart.
  */
 
+import {
+  askSoon,
+  askToAct,
+  heldText,
+  ProjectHeld,
+} from "../before-acting/askProject";
 import { notifyStatusChanged } from "../status/hub";
 import { db, type Session } from "../db";
 import type { TaskPR } from "../tasks/state";
@@ -100,6 +106,12 @@ export const anyArmed = (workspaceId: string) =>
 export async function arm(workspaceId: string, ref: string): Promise<string> {
   const task = workspaceTask(workspaceId, ref);
   armTask(task);
+  const held = await askToAct({
+    projectId: task.project_id,
+    what: "arming",
+    fresh: true,
+  });
+  if (held) return `Armed ${task.name}, and held for now. ${heldText(held)}`;
   if (isFast(task)) return armedNow(workspaceId, task);
   return `Armed ${task.name}: AgentOS merges its PR the moment every sign_off gate passes at its head, and tells you with one event. A gate failure also comes as one event; it stays armed for the fix, unless the failure goes to ${owner()}. No need to call sign_off.`;
 }
@@ -279,6 +291,10 @@ async function mergeOne(
   const fp = fingerprint(workspaceId, task, f, pr, now);
   const last = looked.get(task.id);
   if (last?.fp === fp && now - last.at < ARMED_RECHECK_MS) return;
+  // A held project's PR isn't judged, reviewed or counted: it stays armed
+  // and is looked at again on the next pass.
+  if (await askSoon({ projectId: task.project_id, what: "an armed merge" }))
+    return;
   looked.set(task.id, { fp, at: now });
 
   if (!stillArmed(workspaceId, task.id)) return;
@@ -362,6 +378,11 @@ async function merge(
   try {
     text = await deps.merge(workspaceId, task, verdict);
   } catch (error) {
+    // Said no right before the merge: not a refusal, nothing to tell.
+    if (error instanceof ProjectHeld) {
+      looked.delete(task.id);
+      return;
+    }
     const why = error instanceof Error ? error.message : String(error);
     const seen = `${verdict.sha}:merge:${why}`;
     if (task.merge_armed_seen === seen) return;

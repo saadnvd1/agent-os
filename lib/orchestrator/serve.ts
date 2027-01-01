@@ -1,4 +1,5 @@
 import { resumeOnModel } from "../models/resume";
+import { heldSummary } from "../before-acting/holds";
 import { workspaceTask } from "./targets";
 import { getWorkspace } from "../workspaces";
 import { listGroups } from "../session-groups/store";
@@ -127,6 +128,7 @@ export async function runTool(
         ),
         describeExternal(external),
         claimed,
+        heldSummary(w),
       ]
         .filter(Boolean)
         .join("\n\n");

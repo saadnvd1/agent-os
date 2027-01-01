@@ -1,4 +1,5 @@
 import { db, type Session } from "../db";
+import { requireGo } from "../before-acting/askProject";
 import { endPauseOnFinish } from "./pause-hold";
 import { dropThere, mergeThere } from "./contract/actions";
 import { isMirror } from "./contract/start";
@@ -120,6 +121,8 @@ export async function signOffTask(
     device?: string | null;
     // The base another machine judged the gates against (a forwarded merge).
     base?: string;
+    // A person merging by hand saw the project's "no" and went ahead.
+    goAhead?: boolean;
   } = {}
 ): Promise<MergeMethod | null> {
   const session = getTaskSession(id);
@@ -130,8 +133,15 @@ export async function signOffTask(
   if (held) throw new Error(held);
   // Its own machine checks the gates and merges.
   // That machine's settings chose the method; null if it didn't say.
-  if (isMirror(session))
+  if (isMirror(session)) {
+    if (!opts.goAhead)
+      await requireGo({
+        projectId: session.project_id,
+        what: "a merge",
+        final: true,
+      });
     return mergeThere(session, opts.head, session.base_branch);
+  }
   const repo = projectPathFor(session);
   if (!repo) throw new Error("Task has no project");
   // prFor follows a retarget onto the record, so compare with what the
@@ -165,6 +175,13 @@ export async function signOffTask(
       number: pr!.number,
       method: policy.method,
       head: opts.head,
+      before: {
+        projectId: session.project_id,
+        // The machine holding the task asked before it sent the merge here.
+        goAhead:
+          opts.goAhead ||
+          (!!session.held_by_device && session.held_by_device === opts.device),
+      },
     });
     db.transaction(() => {
       setTask(db, id, { task_status: "merged" });

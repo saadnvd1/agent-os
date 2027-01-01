@@ -7,6 +7,7 @@
  * is by id, so the same database gives the same text.
  */
 
+import { heldFor } from "../before-acting/holds";
 import { loopDigestNote } from "../loops/summary";
 import { db } from "../db";
 import { openAsks } from "./asks";
@@ -58,6 +59,7 @@ interface TaskRow {
   pr_number: number | null;
   pr_status: string | null;
   view: string;
+  project_id: string | null;
   armed_at: string | null;
   pause_state: string | null;
   paused_until: string | null;
@@ -178,7 +180,7 @@ function tasksSection(
   const tasks = db
     .prepare(
       `SELECT s.id, s.name, p.name AS project, s.pr_number, s.pr_status, s.view,
-         s.merge_armed_at AS armed_at, s.pause_state, s.paused_until, s.pause_note, s.placed_note
+         s.project_id, s.merge_armed_at AS armed_at, s.pause_state, s.paused_until, s.pause_note, s.placed_note
        FROM session_rows s JOIN projects p ON p.id = s.project_id
        WHERE p.workspace_id = ? AND s.role IS NULL AND s.archived_at IS NULL
          AND s.task_status = 'running'
@@ -193,11 +195,12 @@ function tasksSection(
         : "no PR yet";
       const gates = gateState(checks.get(t.id), failures.get(t.id));
       const arm = t.armed_at ? " | armed to merge" : "";
+      const held = heldFor(t.project_id, workspaceId) ? " | held" : "";
       const paused = t.pause_state
         ? ` | ${t.pause_state}${t.paused_until ? ` until ${t.paused_until} UTC` : t.pause_state === "paused" ? " until resumed" : ""}${t.pause_note ? ` (${t.pause_note})` : ""}`
         : "";
       const placed = t.placed_note ? ` | ${t.placed_note}` : "";
-      return `- ${clip(t.name, 80)} (${t.project ?? "?"}, ${t.view}, id ${shortId(t.id)}): ${pr}${arm}${paused}${placed}${loopDigestNote(t.id)}${gates ? ` | ${gates}` : ""}`;
+      return `- ${clip(t.name, 80)} (${t.project ?? "?"}, ${t.view}, id ${shortId(t.id)}): ${pr}${arm}${held}${paused}${placed}${loopDigestNote(t.id)}${gates ? ` | ${gates}` : ""}`;
     }),
     empty: "- None.",
     more: "the sessions tool",

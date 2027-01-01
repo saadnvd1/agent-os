@@ -21,6 +21,7 @@ import {
 import { placeCandidates } from "./queue-placement";
 import { patch, row, slotState, usedFinishes } from "./queue-rows";
 import { startRow } from "./queue-start";
+import { refreshHolds } from "../before-acting/refresh";
 import type { QueueRow, QueueRowWithWorkspace } from "./queue-types";
 
 const g = globalThis as unknown as {
@@ -132,6 +133,7 @@ export function tickQueue(): Promise<void> {
       await import("./contract/sync")
         .then((m) => m.syncMirrors())
         .catch((error: unknown) => console.error("[queue] plans:", error));
+      await refreshHolds();
       for (let i = 0; i < 3; i++) {
         if ((await tickOnce()) !== "stale") break;
       }

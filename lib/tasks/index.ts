@@ -4,6 +4,7 @@
  * drops it.
  */
 
+import { heldFor } from "../before-acting/holds";
 import { keepHomeAccount } from "../accounts/carried";
 import { accountReport } from "../accounts/mirrored";
 import type { ClaudeAccount } from "../accounts/types";
@@ -73,6 +74,12 @@ export { signOffTask, dropTask, signingOff, mergeSettled } from "./finish";
 export { prFor as taskPR } from "./session";
 export { assertMovable, moveTask } from "./move-flow";
 
+function projectHold(session: Session): string | null {
+  if (session.task_status !== "running") return null;
+  const held = heldFor(session.project_id);
+  return held && `${held.name} says no: ${held.reason}`;
+}
+
 export interface TaskView {
   id: string;
   name: string;
@@ -104,6 +111,8 @@ export interface TaskView {
   hostError: string | null;
   // Merges by itself once every gate passes (orchestrator/armed.ts).
   armed?: boolean;
+  // Why its project's before_acting command holds it (lib/before-acting).
+  projectHold?: string | null;
   // What it runs on now, "provider/model", and whether it's still in its
   // plan step (lib/models).
   model?: string;
@@ -533,6 +542,7 @@ export async function taskView(session: Session): Promise<TaskView> {
     hostName: null,
     hostError: null,
     armed: !!session.merge_armed_at,
+    projectHold: projectHold(session),
     model: sessionModelRef(session),
     planning: session.plan_phase === "planning",
     planReady,

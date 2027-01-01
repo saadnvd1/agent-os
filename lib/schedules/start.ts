@@ -1,5 +1,7 @@
 // What a schedule's run actually starts, by kind.
 
+import { askToAct } from "../before-acting/askProject";
+import { scheduleAsk } from "./held";
 import os from "os";
 import { randomUUID } from "crypto";
 import { db, queries, type Session } from "../db";
@@ -303,6 +305,10 @@ async function startRecipe(
 }
 
 export const realDeps: RunDeps = {
+  held: async (schedule) => {
+    const said = await askToAct(scheduleAsk(schedule));
+    return said && `${said.name} says no (${said.reason})`;
+  },
   start: (schedule, onSession) =>
     schedule.kind === "recipe"
       ? startRecipe(schedule, onSession, "timer")

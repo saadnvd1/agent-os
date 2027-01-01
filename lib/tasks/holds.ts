@@ -66,6 +66,8 @@ export type Hold =
   | { code: "after_any"; text: string }
   | { code: "after_claim"; text: string }
   | { code: "orch_paused"; text: string }
+  // The project's before_acting command says no (lib/before-acting).
+  | { code: "project"; text: string }
   | { code: "window"; text: string }
   | { code: "account"; text: string }
   | {
@@ -84,6 +86,7 @@ export const HOLD_ORDER: readonly WaitCode[] = [
   "after_any",
   "after_claim",
   "orch_paused",
+  "project",
   "account",
   "window",
   "needs",
@@ -101,6 +104,7 @@ const CLEARS_BY_ITSELF: Record<WaitCode, boolean> = {
   after_any: true,
   after_claim: true,
   orch_paused: false,
+  project: true,
   account: false,
   window: true,
   needs: false,

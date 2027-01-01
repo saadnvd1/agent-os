@@ -41,7 +41,13 @@ describe("mergePR", () => {
   ] as const)(
     "passes %s to gh as %s, pinned to the head",
     async (method, flag) => {
-      await mergePR({ repo: "/r", number: 7, method, head: "abc" });
+      await mergePR({
+        before: { projectId: null },
+        repo: "/r",
+        number: 7,
+        method,
+        head: "abc",
+      });
       expect(calls).toEqual([
         ["gh", "pr", "merge", "7", flag, "--match-head-commit", "abc"],
       ]);
@@ -49,7 +55,13 @@ describe("mergePR", () => {
   );
 
   it("names another repository's PR with --repo", async () => {
-    await mergePR({ repo: "/r", number: 3, method: "merge", slug: "x/y" });
+    await mergePR({
+      before: { projectId: null },
+      repo: "/r",
+      number: 3,
+      method: "merge",
+      slug: "x/y",
+    });
     expect(calls).toEqual([
       ["gh", "pr", "merge", "3", "--repo", "x/y", "--merge"],
     ]);
@@ -60,6 +72,7 @@ describe("mergePR", () => {
       "GraphQL: Merge method rebase merging is not allowed on this repository (mergePullRequest)";
     repoView = { ...ALL, rebaseMergeAllowed: false };
     const err = await mergePR({
+      before: { projectId: null },
       repo: "/r",
       number: 7,
       method: "rebase",
@@ -81,7 +94,12 @@ describe("mergePR", () => {
     mergeError = "Merge commits are not allowed on this repository";
     repoView = null;
     await expect(
-      mergePR({ repo: "/r", number: 9, method: "merge" })
+      mergePR({
+        before: { projectId: null },
+        repo: "/r",
+        number: 9,
+        method: "merge",
+      })
     ).rejects.toThrow(/merge commit method[\s\S]*"Allow merge commits"/);
   });
 
@@ -90,6 +108,7 @@ describe("mergePR", () => {
       "Pull request is not mergeable: the base branch policy prohibits the merge";
     repoView = null;
     const err = await mergePR({
+      before: { projectId: null },
       repo: "/r",
       number: 9,
       method: "rebase",
@@ -101,7 +120,12 @@ describe("mergePR", () => {
     mergeError =
       "Pull request is not mergeable: the base branch policy prohibits the merge";
     await expect(
-      mergePR({ repo: "/r", number: 9, method: "squash" })
+      mergePR({
+        before: { projectId: null },
+        repo: "/r",
+        number: 9,
+        method: "squash",
+      })
     ).rejects.toThrow("Pull request is not mergeable");
   });
 });

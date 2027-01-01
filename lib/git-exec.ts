@@ -179,6 +179,37 @@ export async function git(
   return (await gitResult(cwd, args, opts)).stdout;
 }
 
+/** What git printed as bytes, for file contents that must not be decoded. */
+export function gitBytes(
+  cwd: string,
+  args: string[],
+  opts: GitOptions = {}
+): Promise<Buffer> {
+  const timeout = opts.timeout ?? GIT_TIMEOUT_MS;
+  return new Promise((resolve, reject) => {
+    const child = execFile(
+      "git",
+      argv(args, opts),
+      {
+        cwd,
+        encoding: "buffer",
+        maxBuffer: opts.maxBuffer ?? MAX_BUFFER,
+        timeout,
+        killSignal: "SIGKILL",
+        env: gitEnv(opts.env),
+      },
+      (error, stdout, stderr) => {
+        if (!error) return resolve(stdout);
+        reject(
+          toGitError(error, args, cwd, "", stderr.toString("utf-8"), timeout)
+        );
+      }
+    );
+    child.stdin?.on("error", () => {});
+    child.stdin?.end();
+  });
+}
+
 /** Whether git exits 0. Never throws. */
 export function gitOk(
   cwd: string,
