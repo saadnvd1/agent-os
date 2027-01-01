@@ -126,6 +126,18 @@ export function quietShelf(
   return "working";
 }
 
+// The session list and the task states are polled apart, and the task one can
+// go stale: a session that says its task is finished is believed over it.
+export function taskStateOf(
+  session: Pick<Session, "task_status">,
+  polled: TaskState | undefined
+): TaskState | undefined {
+  const status = session.task_status;
+  return status === "merged" || status === "done" || status === "dropped"
+    ? status
+    : polled;
+}
+
 // An approval or a question beats what the task says; a terminal waiting
 // for input or an errored chat only counts when the task has nothing.
 export function needOf(
@@ -280,10 +292,11 @@ function toRow(input: ShelfInput, session: Session, now: number): SidebarRow {
   const status = input.statuses[session.id];
   const wakesAt = snoozedUntil(session, now);
   const pauseState = session.pause_state;
+  const task = taskStateOf(session, input.tasks[session.id]);
   return {
     session,
     status,
-    need: needOf(session, status, input.tasks[session.id]),
+    need: needOf(session, status, task),
     unread: !!status?.unread || wokeUnread(session, now),
     activeAt: activeMs(session, now),
     ...(wakesAt && { wakesAt }),
@@ -300,7 +313,7 @@ function toRow(input: ShelfInput, session: Session, now: number): SidebarRow {
       recipeRunOpen(session),
     compacting: !!status?.compacting,
     workers: [],
-    task: input.tasks[session.id],
+    task,
     quick: [],
   };
 }
@@ -341,9 +354,7 @@ export function buildShelves(input: ShelfInput): Shelves {
     // A quick change sits under the orchestrator that makes it: it's that
     // orchestrator's to carry, never one that needs you. Once merged it
     // leaves for the shelves, so Done can take it.
-    const finished =
-      (row.task && isFinished(row.task)) ||
-      row.session.task_status === "merged";
+    const finished = !!row.task && isFinished(row.task);
     const owner =
       row.session.quick_of && !finished
         ? byId.get(row.session.quick_of)

@@ -838,3 +838,54 @@ describe("Done on a pinned or forked session", () => {
     expect(out.pinned).toEqual([]);
   });
 });
+
+describe("a finished session with a stale task state", () => {
+  const stale: TaskState[] = ["working", "needs-input", "exited", "review"];
+  const hosts = [null, "linked"];
+
+  it.each(hosts.flatMap((host) => stale.map((state) => [state, host])))(
+    "is done and needs nothing (%s, host %s)",
+    (state, host) => {
+      const out = shelves(
+        [session("t", { task_status: "merged", host_id: host as string })],
+        {},
+        { tasks: { t: state as TaskState } }
+      );
+      expect(out.done).toEqual(["t"]);
+      expect(out.raw.done[0]).toMatchObject({ need: null, task: "merged" });
+    }
+  );
+
+  it.each(["done", "dropped"] as const)("believes %s too", (status) => {
+    const out = shelves(
+      [session("t", { task_status: status })],
+      {},
+      { tasks: { t: "exited" } }
+    );
+    expect(out.raw.done[0]).toMatchObject({ need: null, task: status });
+  });
+
+  it("keeps a live approval", () => {
+    const out = shelves(
+      [session("t", { task_status: "merged" })],
+      { t: { status: "waiting", need: "approve" } },
+      { tasks: { t: "working" } }
+    );
+    expect(out.raw.needsYou[0]).toMatchObject({
+      need: "approve",
+      task: "merged",
+    });
+  });
+
+  it.each(hosts)("leaves a running task alone (host %s)", (host) => {
+    const out = shelves(
+      [session("t", { task_status: "running", host_id: host as string })],
+      {},
+      { tasks: { t: "exited" } }
+    );
+    expect(out.raw.needsYou[0]).toMatchObject({
+      need: "failed",
+      task: "exited",
+    });
+  });
+});
