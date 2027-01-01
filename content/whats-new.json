@@ -2351,6 +2351,14 @@
       "area": "AgentOS",
       "text": "Finished tasks no longer linger under Working.",
       "url": "https://github.com/saadnvd1/agent-os/pull/675"
+    },
+    {
+      "id": 678,
+      "date": "2027-01-01",
+      "kind": "new",
+      "area": "AgentOS",
+      "text": "A project can name a check that AgentOS runs before merging, starting queued work or running a schedule, and a no holds it until the answer changes.",
+      "url": "https://github.com/saadnvd1/agent-os/pull/678"
     }
   ]
 }
