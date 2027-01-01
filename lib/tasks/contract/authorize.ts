@@ -9,6 +9,8 @@
  *    (which sends no device) is never refused on them.
  *  - plan: open, and a plan another machine placed here is read and approved
  *    by that machine only.
+ *  - relay: an agent's message from a paired machine, to a session this one
+ *    runs; a held one only from its holder.
  *
  * The caller is the gate's device id. A machine linked through Connect is
  * `peer:<host id>` (lib/security/gate.ts), with no Can approve: the same
@@ -20,7 +22,7 @@ import { db, type Session } from "../../db";
 import { callingDevice } from "../../security/device-me";
 import { heldRefusal, holderRefusal, planWaitRefusal } from "../held";
 
-export type Rule = "holder" | "open" | "plan";
+export type Rule = "holder" | "open" | "plan" | "relay";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -44,6 +46,18 @@ export function callerRefusal(
       return { status: 404, error: "No such held task" };
     const error = holderRefusal(task, device);
     return error ? { status: 403, error } : null;
+  }
+  if (rule === "relay") {
+    if (!device) return { status: 403, error: "Needs a paired device" };
+    const here = db
+      .prepare(
+        `SELECT 1 FROM session_rows WHERE id = ? AND peer_mirror = 0
+           AND COALESCE(host_id, 'local') = 'local'`
+      )
+      .get(id);
+    if (!here) return { status: 404, error: "No such session" };
+    const held = heldRefusal(id, device);
+    return held ? { status: 403, error: held } : null;
   }
   const error =
     heldRefusal(id, device) ??

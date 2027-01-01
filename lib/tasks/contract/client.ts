@@ -25,6 +25,7 @@ import {
   taskPath,
 } from "./routes";
 import type { ChatFacts, HostTasks } from "./types";
+import type { RelayResult, RelaySender } from "../../bus/relay/types";
 
 export const unknownOutcome = (err: unknown) =>
   err instanceof HostApiError && !err.refused;
@@ -159,6 +160,27 @@ export async function message(
     { body, timeout: TIMEOUT.message }
   );
   return state === "queued" ? "queued" : "delivered";
+}
+
+/** A message from an agent here to one there, which it marks as ours. */
+export async function relayMessage(
+  link: HostLink,
+  id: string,
+  body: { id: string; body: string; sender: RelaySender }
+): Promise<RelayResult> {
+  const res = await hostApi<{ state?: unknown; why?: unknown }>(
+    link,
+    taskPath(id, "message"),
+    { body, timeout: TIMEOUT.message }
+  );
+  const state = (["delivered", "queued", "failed", "later"] as const).find(
+    (s) => s === res.state
+  );
+  // No answer we know is no delivery: offered again under the same id.
+  return {
+    state: state ?? "later",
+    why: cleanRemoteText(res.why).slice(0, 300) || undefined,
+  };
 }
 
 export async function chatTail(
@@ -301,10 +323,20 @@ export async function arrived(
   return session;
 }
 
-export const replies = (link: HostLink) =>
-  hostApi<{ messages?: unknown }>(link, HELD_REPLIES, {
+// all: also what sessions it doesn't hold for us have sent (session-relay-1).
+export const replies = (link: HostLink, all = false) =>
+  hostApi<{ messages?: unknown }>(
+    link,
+    all ? `${HELD_REPLIES}?scope=all` : HELD_REPLIES,
+    { timeout: TIMEOUT.replies }
+  );
+
+export const ackReplies = (
+  link: HostLink,
+  ids: number[],
+  extra: { refused?: { id: number; why: string }[]; contacts?: unknown } = {}
+) =>
+  hostApi(link, HELD_REPLIES, {
+    body: { ids, ...extra },
     timeout: TIMEOUT.replies,
   });
-
-export const ackReplies = (link: HostLink, ids: number[]) =>
-  hostApi(link, HELD_REPLIES, { body: { ids }, timeout: TIMEOUT.replies });

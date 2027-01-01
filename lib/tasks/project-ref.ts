@@ -86,24 +86,29 @@ export async function projectRef(project: Project): Promise<ProjectRef> {
   };
 }
 
-async function findProject(ref: ProjectRef): Promise<Project | null> {
+/** Every local project a ref could mean: by its repository, else its folder. */
+export async function matchProjects(ref: ProjectRef): Promise<Project[]> {
   const mine = getAllProjects().filter(
     (p) => !p.is_uncategorized && !isRemoteHost(p.host_id)
   );
   const want = repoIdentity(ref.remote);
   if (want) {
+    const same: Project[] = [];
     for (const p of mine) {
       const dir = expandHome(p.working_directory);
       if (!fs.existsSync(dir)) continue;
-      if (repoIdentity(await originOf(dir)) === want) return p;
+      if (repoIdentity(await originOf(dir)) === want) same.push(p);
     }
+    if (same.length) return same;
   }
   const abs = path.join(os.homedir(), safeRelative(ref.path));
-  return (
-    mine.find((p) => path.resolve(expandHome(p.working_directory)) === abs) ??
-    null
+  return mine.filter(
+    (p) => path.resolve(expandHome(p.working_directory)) === abs
   );
 }
+
+const findProject = async (ref: ProjectRef): Promise<Project | null> =>
+  (await matchProjects(ref))[0] ?? null;
 
 /** This machine's project for a ref, cloning the repository if it must. */
 export async function ensureProject(ref: ProjectRef): Promise<Project> {

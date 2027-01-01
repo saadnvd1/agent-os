@@ -92,7 +92,7 @@ export async function flushUndelivered(
     .prepare(
       `SELECT id, from_id, from_name, body, created_at FROM bus_messages
        WHERE to_id = ? AND delivered_at IS NULL AND read_at IS NULL
-         AND held_pause_id IS NULL ORDER BY id`
+         AND held_pause_id IS NULL AND relay_state IS NULL ORDER BY id`
     )
     .all(task.id) as {
     id: number;

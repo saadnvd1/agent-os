@@ -146,6 +146,10 @@ The peer's orchestrator and its tasks aren't mirrored as plain sessions,
 since they belong to its workspace and its gates. Mirrors stay out of this
 machine's orchestrator, and agents' messages aren't relayed to them.
 
+Later (2027-01-01): agents' messages are relayed, because the receiving machine
+now sets their origin, so they still never read as the user's. Schedules and the
+user's own `aos send` aren't. See 2027-01-01-two-way-relay-with-linked-machines.md.
+
 A new session started from here on a linked machine is started by that
 machine's AgentOS, in the project at the same folder, and opens in chat like
 a local one (`DEFAULT_START_VIEW` in `lib/sessions/launch.ts`, which the

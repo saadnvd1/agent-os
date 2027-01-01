@@ -13,6 +13,8 @@ import { claimsSnapshot } from "@/lib/claims";
 import { isProjectRef } from "@/lib/tasks/project-ref";
 import { worktreeRemoved } from "@/lib/chat/worker/cwd";
 import { omitNulls } from "@/lib/sessions/omit-null";
+import { callingDevice } from "@/lib/security/device-me";
+import { relayFacts } from "@/lib/bus/relay/facts";
 
 // The sidebar's Done shelf lists this many finished tasks; ?done=all lists
 // every one.
@@ -58,6 +60,9 @@ export async function GET(request?: NextRequest) {
     });
     return NextResponse.json({
       sessions,
+      // For a linking machine: which project each one is in, so it can tell
+      // which of its workspaces a session belongs to (lib/bus/relay).
+      ...(request?.headers && callingDevice(request) && (await relayFacts())),
       sessionGroups: listGroups(),
       claims: claims.claims,
       claimOverlaps: claims.overlaps,

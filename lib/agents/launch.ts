@@ -1,4 +1,5 @@
 import { agentosHome } from "../agentos-home";
+import { sessionKey } from "../security/session-key";
 import fs from "fs";
 import path from "path";
 import { execFile } from "child_process";
@@ -44,6 +45,7 @@ export function agentEnv(sessionId: string): Record<string, string> {
     ...autoCompactEnv(sessionId),
     ...subagentEnv(),
     AGENTOS_SESSION_ID: sessionId,
+    AGENTOS_SESSION_KEY: sessionKey(sessionId),
     AGENTOS_URL: selfUrl(),
     PATH: `${AOS_BIN_DIR}:${sessionPath()}`,
   };

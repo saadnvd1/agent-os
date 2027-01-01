@@ -41,3 +41,7 @@ orchestrator or a person owns (`started_by`) or one that isn't running. Tasks
 already running when starters began to be recorded carry `unrecorded` and may be
 held by any paired device, once. The queue does not place an orchestrator's task
 on a machine without `held-start`.
+
+Later (2027-01-01): any session there may now name a recipient, but only one the
+linking machine offered or that messaged it first, and that machine checks again
+before delivering. See 2027-01-01-two-way-relay-with-linked-machines.md.

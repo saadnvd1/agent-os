@@ -85,9 +85,8 @@ WebSockets with the link's device token, and only ever connects out to it.
   connection per session however many views show it, with flow control
   carried through. A dropped connection retries for two minutes, then says so.
 - Chats open in the chat view through its `/ws/chat`, retried the same way
-  while the chat stays open. Messages from agents
-  (`aos send`) and schedules aren't relayed to another machine's chats: they'd
-  arrive there as yours.
+  while the chat stays open. Schedules and your own `aos send` aren't relayed
+  there; agents' messages are (below).
 - The orchestrator asks that machine for a linked task's screen before
   clearing it; a screen it can't get counts as possibly blocked.
 - A session or task sent there runs on its Claude account of the same name as
@@ -95,6 +94,24 @@ WebSockets with the link's device token, and only ever connects out to it.
   here ([accounts on linked machines](../decisions/2026-12-31-accounts-on-linked-machines.md)).
 - ssh stays for machines that aren't linked. A row that can't be opened
   (the machine unreachable, a name tmux can't attach) is greyed out and says why.
+
+## Messages between machines
+
+Agents on two linked machines message each other with `aos send`, and an
+orchestrator with its `send` tool. Each message arrives marked as from an agent
+on the other machine, fenced as untrusted: never as you, and it can't approve
+anything.
+
+- **Who:** sessions and tasks there whose project is also in your workspace here
+  (matched by repository, then folder). `aos peers` lists them. Use
+  `<machine>/<name>` when a name exists on both.
+- **Replies:** the linked machine only stores what it sends; this one collects
+  it within a few seconds, or about a minute with no browser open.
+- **Away:** messages wait and are retried for a day, then the sender is told.
+- **Limits:** 30,000 characters; 30 messages per pair and 120 per machine in 10
+  minutes.
+- Both machines need a current AgentOS, and a session started before the update
+  needs a restart first.
 
 ## Tasks on another machine
 

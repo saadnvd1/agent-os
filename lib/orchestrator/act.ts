@@ -10,6 +10,7 @@ import {
   type ModelOverride,
 } from "../models/resolve";
 import { sendMessage } from "../bus";
+import { findRemote } from "../bus/relay/resolve";
 import { chatState } from "../chat/runner";
 import { stopSession } from "../sessions/stop";
 import { isRemoteHost } from "../hosts";
@@ -83,7 +84,11 @@ export async function send(
   } catch (error) {
     // A task still in the queue has no session: it holds the message.
     const queued = findQueuedTarget(ref, { workspaceId });
-    if (!queued) throw error;
+    if (!queued) {
+      const sent = await sendRemote(workspaceId, ref, message, opts);
+      if (sent) return sent;
+      throw error;
+    }
     return sendToQueued(workspaceId, queued, message, opts);
   }
   let amended = "";
@@ -111,6 +116,34 @@ export async function send(
   return delivery.state === "queued"
     ? `Queued for ${to.name}: it's busy and will see it after this turn.${amended}`
     : `Delivered to ${to.name}.${amended}`;
+}
+
+// A session on a linked machine (lib/bus/relay); null when none has the name.
+async function sendRemote(
+  workspaceId: string,
+  ref: string,
+  message: string,
+  opts: { scopeChange?: boolean }
+): Promise<string | null> {
+  const me = getOrchestrator(workspaceId);
+  const match = me && findRemote(me, ref);
+  if (!match) return null;
+  if (!match.ok) throw new Error(match.error);
+  if (opts.scopeChange)
+    throw new Error(
+      `${match.target.name} isn't this orchestrator's task; a scope change is recorded only on one`
+    );
+  const { delivery, note } = await sendMessage({
+    fromId: me.id,
+    to: match.target.id,
+    body: message,
+  });
+  const where = `${match.target.name} on ${match.target.machine}`;
+  if (delivery.state === "failed")
+    return `FAILED to reach ${where}: ${delivery.why}`;
+  return delivery.state === "queued"
+    ? `Queued for ${where}.${note ? ` ${note}` : ""}`
+    : `Delivered to ${where}.`;
 }
 
 // A queued task's id is the session id it starts as, so the amendment

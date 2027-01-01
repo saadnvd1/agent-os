@@ -33,6 +33,9 @@ export const TASK_CAPABILITIES = [
   // Runs a carried task or session on its own account of the name sent with
   // it (lib/accounts/carried). One without it uses its own setup.
   "task-account-1",
+  // Carries agents' messages between the machines, marked with where they're
+  // from (lib/bus/relay).
+  "session-relay-1",
 ] as const;
 
 export interface HostTasks {

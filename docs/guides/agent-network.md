@@ -74,6 +74,10 @@ will see it after its turn) or `FAILED: <why>` with exit code 2; a chat session
 counts as delivered once its worker records the message. Either way the
 message waits in the recipient's `aos inbox`.
 
+A linked machine's sessions are reachable too, by the same commands
+([messages between machines](https://github.com/saadnvd1/agent-os/blob/main/docs/reference/machines.md#messages-between-machines));
+`--await` isn't.
+
 ## Waiting on a peer
 
 `aos send --await` and `aos wait` record a wait (table `bus_waits`) and
