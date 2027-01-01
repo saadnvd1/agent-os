@@ -10,7 +10,7 @@ import { useOrchestratorsQuery } from "@/data/orchestrators";
 import { useTasksQuery } from "@/data/tasks";
 import { useBusMessages } from "@/data/bus";
 import { useClock } from "@/hooks/useMinuteTick";
-import { inBell } from "@/lib/sidebar/shelves";
+import { inBell, taskStateOf } from "@/lib/sidebar/shelves";
 import { needsHuman } from "@/lib/tasks/state";
 import {
   inboxCounts,
@@ -54,16 +54,19 @@ export function useInbox(): { rows: NeedsRow[]; counts: InboxCounts } {
       }),
     [sessions, statuses, overviews, now]
   );
-  const counts = useMemo(
-    () =>
-      inboxCounts({
-        rows,
-        tasksNeedingYou: (tasks ?? [])
-          .filter((t) => needsHuman(t.state))
-          .map((t) => t.id),
-        unread: unreadCount(messages ?? [], seenMessageId),
-      }),
-    [rows, tasks, messages, seenMessageId]
-  );
+  const counts = useMemo(() => {
+    const byId = new Map(sessions?.sessions.map((s) => [s.id, s]));
+    return inboxCounts({
+      rows,
+      tasksNeedingYou: (tasks ?? [])
+        .filter((t) => {
+          const session = byId.get(t.id);
+          const state = session ? taskStateOf(session, t.state) : t.state;
+          return !!state && needsHuman(state);
+        })
+        .map((t) => t.id),
+      unread: unreadCount(messages ?? [], seenMessageId),
+    });
+  }, [rows, sessions, tasks, messages, seenMessageId]);
   return { rows, counts };
 }
