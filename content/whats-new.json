@@ -2343,6 +2343,14 @@
       "area": "AgentOS",
       "text": "Background jobs are no longer stopped by mistake while their task is still around.",
       "url": "https://github.com/saadnvd1/agent-os/pull/674"
+    },
+    {
+      "id": 675,
+      "date": "2026-12-31",
+      "kind": "fixed",
+      "area": "AgentOS",
+      "text": "Finished tasks no longer linger under Working.",
+      "url": "https://github.com/saadnvd1/agent-os/pull/675"
     }
   ]
 }
