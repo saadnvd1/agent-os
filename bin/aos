@@ -178,6 +178,10 @@ async function call(path, init = {}) {
   const headers = {
     ...init.headers,
     ...(token && { Authorization: `Bearer ${token}` }),
+    // Shows a send comes from this session; needed to reach another machine.
+    ...(process.env.AGENTOS_SESSION_KEY && {
+      "x-agentos-session-key": process.env.AGENTOS_SESSION_KEY,
+    }),
   };
   for (;;) {
     let res;

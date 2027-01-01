@@ -537,7 +537,10 @@ class SessionStatusDetector {
     if (this.peersAsked.has(hostId)) return;
     this.peersAsked.add(hostId);
     this.hostListedAt.set(hostId, Date.now());
-    // What its held tasks have said to their orchestrators here.
+    // What waits to go to it, and what it holds for sessions here.
+    void import("./bus/relay/outbox")
+      .then((m) => m.pump(hostId))
+      .catch(() => undefined);
     void import("./tasks/held-replies")
       .then((m) => m.pullHeldReplies(link))
       .catch(() => undefined);

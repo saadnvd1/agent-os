@@ -394,6 +394,15 @@
       "added": "2026-10-31"
     },
     {
+      "id": "net-linked",
+      "title": "Agents talk across your machines",
+      "body": "With two machines linked, aos send and the orchestrator reach agents on the other one.",
+      "guide": {
+        "file": "agent-network"
+      },
+      "added": "2027-01-01"
+    },
+    {
       "id": "net-messages",
       "title": "Read what your agents say to each other",
       "body": "Messages shows every conversation between sessions, and you can join any of them.",

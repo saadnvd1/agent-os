@@ -13,12 +13,21 @@ export async function tickQueueSafely(): Promise<void> {
   );
 }
 
+const relay = () =>
+  void import("../bus/relay/tick")
+    .then((m) => m.relayTick())
+    .catch((error: unknown) => console.error("[relay] tick:", error));
+
 export function startQueueWatcher(): void {
   if (timer) return;
   recoverQueue();
-  timer = setInterval(() => void tickQueueSafely(), EVERY);
+  timer = setInterval(() => {
+    void tickQueueSafely();
+    relay();
+  }, EVERY);
   timer.unref();
   void tickQueueSafely();
+  relay();
 }
 
 export function stopQueueWatcher(): void {

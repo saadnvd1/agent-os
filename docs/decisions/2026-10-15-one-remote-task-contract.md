@@ -84,3 +84,6 @@ on the read that happened to notice them, so they arrive within a tick.
 
 Tests run the client against the real route handlers with two databases in
 one process (`lib/db/machine-scope.ts`, `contract.test.ts`).
+
+Later (2027-01-01): the `relay` rule and the `session-relay-1` capability carry
+agents' messages over the same client, routes and pull (lib/bus/relay).

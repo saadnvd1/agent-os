@@ -11,6 +11,7 @@ import { keepMirrored, type AccountReport } from "../accounts/mirrored";
 import type { TmuxSessionInfo } from "../status-detector";
 import { isValidTmuxName } from "./attach";
 import { syncPeerMirrors } from "./peer-sync";
+import { syncRoster } from "../bus/relay/roster";
 import {
   cleanRemoteText,
   hostApi,
@@ -176,12 +177,18 @@ async function refreshStatuses(link: HostLink): Promise<void> {
 
 async function refreshManaged(link: HostLink): Promise<void> {
   const askedAt = Date.now();
-  const [{ sessions }] = await Promise.all([
-    hostApi<{ sessions?: unknown[] }>(link, "/api/sessions", {
-      timeout: 8000,
-    }),
+  const [answer] = await Promise.all([
+    hostApi<{
+      sessions?: unknown[];
+      projectRefs?: Record<string, unknown>;
+      capabilities?: unknown;
+    }>(link, "/api/sessions", { timeout: 8000 }),
     refreshStatuses(link).catch(() => undefined),
   ]);
+  const { sessions } = answer;
+  await syncRoster(link.hostId, answer).catch((error: unknown) =>
+    console.error("[relay] roster:", error)
+  );
   const list = (Array.isArray(sessions) ? sessions : [])
     .map((s) =>
       toPeerSession(link.hostId, (s ?? {}) as Record<string, unknown>)

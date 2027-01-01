@@ -31,7 +31,7 @@ export const PEER_ROUTES: readonly PeerRoute[] = [
   { method: "POST", pattern: "/api/tasks" },
   { method: "POST", pattern: "/api/tasks/import" },
   { method: "GET", pattern: "/api/tasks/arrived", query: ["from"] },
-  { method: "GET", pattern: "/api/tasks/held-replies" },
+  { method: "GET", pattern: "/api/tasks/held-replies", query: ["scope"] },
   { method: "POST", pattern: "/api/tasks/held-replies" },
   ...each("POST", "/api/tasks/:id", [
     "export",

@@ -28,6 +28,8 @@ import {
   type QueuedTarget,
 } from "../tasks/queue-held";
 import { heldOrchestrator, heldTarget } from "./held-reply";
+import { findRemote, remotePeers, type RemoteMatch } from "./relay/resolve";
+import { pump, store as storeOutbound } from "./relay/outbox";
 import {
   cantWaitOn,
   claimClose,
@@ -135,6 +137,24 @@ export async function listPeers(callerId?: string): Promise<Peer[]> {
       };
     })
   );
+  // Reachable on another machine and not already a row here.
+  const here = new Set(listed.map((p) => p.id));
+  const away = (caller ? remotePeers(caller) : [])
+    .filter((p) => !here.has(p.id) && p.id !== orchestrator?.id)
+    .map((p) => ({
+      id: p.id,
+      name: p.name,
+      was: [],
+      projectName: p.machine,
+      tmuxName: "",
+      hostId: "remote",
+      running: true,
+      doing: `on ${p.machine}`,
+      orchestratorOf: null,
+      waitingOn: [],
+      waitedBy: [],
+    }));
+  listed.push(...away);
   if (!orchestrator) return listed;
   return [
     ...listed,
@@ -213,6 +233,8 @@ export async function deliver(
     origin?: ChatOrigin;
     // The stored message's id, which a relayed one is keyed by.
     messageId?: number;
+    // A chat item's id, so a repeat of it is dropped.
+    chatId?: string;
   }
 ): Promise<Delivery> {
   // A task this machine's orchestrator moved to a linked machine: that
@@ -231,6 +253,7 @@ export async function deliver(
   if (to.view === "chat") {
     try {
       const state = await sendChatConfirmed(to.id, {
+        ...(from.chatId && { id: from.chatId }),
         text: line,
         from: from.name,
         peer: from.peer,
@@ -286,6 +309,9 @@ export async function sendMessage(opts: {
   replyTo?: number;
   // The sender waits for the recipient's reply; ms until it gives up.
   awaitMs?: number;
+  // The caller couldn't show it is `fromId` (lib/security/session-key): it
+  // stays on this machine.
+  unproven?: boolean;
 }): Promise<{
   message: BusMessageView;
   delivery: Delivery;
@@ -305,13 +331,38 @@ export async function sendMessage(opts: {
   const held = heldTarget(from, opts.to);
   if (from && held) return storeForHolder(from, held, body);
   const target = tryResolveTarget(opts.to, opts.fromId);
+  // Someone on another machine: a name that's only there, or a linked
+  // machine's own session listed here.
+  const mirrored =
+    target.ok && !!target.session.peer_mirror && !target.session.task_prompt;
+  const remote =
+    from && (mirrored || !target.ok || opts.to.includes("/"))
+      ? findRemote(from, mirrored ? target.session.id : opts.to, opts.to)
+      : null;
+  if (from && remote && (mirrored || !target.ok))
+    return sendToRemote(from, remote, body, opts);
+  if (from && mirrored)
+    throw new Error(
+      `${target.session.name} runs on a linked machine, and that machine hasn't listed it yet; try again shortly`
+    );
   if (!target.ok) {
     // A task still in the start queue has no session yet: hold it.
     const queued = target.none ? findQueuedTarget(opts.to) : null;
     if (!queued) throw new Error(target.error);
     return storeForQueued(from, opts.fromLabel, queued, body, opts.relayKey);
   }
-  const { session: to, note } = target;
+  const to = target.session;
+  // A local name wins; the other machine's namesake is said, not picked.
+  const namesake = from && !opts.to.includes("/") && findRemote(from, opts.to);
+  const note =
+    [
+      target.note,
+      namesake && namesake.ok && namesake.target.id !== to.id
+        ? `there's also a "${namesake.target.name}" on ${namesake.target.machine}: ${namesake.target.machine}/${namesake.target.name}`
+        : undefined,
+    ]
+      .filter(Boolean)
+      .join("; ") || undefined;
   if (from && from.id === to.id)
     throw new Error("A session can't message itself");
   if (from && overRateLimit(pairTimestamps(from.id, to.id))) {
@@ -483,6 +534,48 @@ function storeForHolder(
     message,
     delivery: { state: "queued" as const },
     note: `${to.name} runs on ${to.heldFrom}: it gets this when that machine next checks in, within a few seconds`,
+  };
+}
+
+async function sendToRemote(
+  from: Session,
+  match: RemoteMatch,
+  body: string,
+  opts: { awaitMs?: number; unproven?: boolean }
+) {
+  if (!match.ok) throw new Error(match.error);
+  const { target } = match;
+  if (opts.unproven)
+    throw new Error(
+      "Messaging another machine needs this session's key: restart this session first"
+    );
+  const id = storeOutbound(from, target, body);
+  let result =
+    target.via === "host"
+      ? (await pump(target.counterpart)).get(id)
+      : undefined;
+  result ??= { state: "queued" };
+  const message = toView(db.prepare(`${SELECT} WHERE m.id = ?`).get(id) as Row);
+  const note =
+    target.via === "device"
+      ? `${target.name} runs on ${target.machine}: it gets this when that machine next checks in, within a few seconds`
+      : result.state === "later"
+        ? `queued: ${target.machine} hasn't taken it (${result.why}); it's retried for a day`
+        : undefined;
+  return {
+    message,
+    delivery: (result.state === "failed"
+      ? { state: "failed", why: result.why ?? "refused" }
+      : {
+          state: result.state === "delivered" ? "delivered" : "queued",
+        }) as Delivery,
+    note,
+    wait: opts.awaitMs
+      ? {
+          notWaiting:
+            "it runs on another machine, which can't tell this one when it answers",
+        }
+      : undefined,
   };
 }
 

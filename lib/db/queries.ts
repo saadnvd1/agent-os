@@ -1,11 +1,15 @@
 import { pendingSql } from "../accounts/pending";
 import type Database from "better-sqlite3";
 import { SESSION_ROW_COLUMNS } from "./session-parts/columns";
+import { machineDb } from "./machine-scope";
 
 // Prepared statement cache
 const stmtCache = new Map<string, Database.Statement>();
 
 function getStmt(db: Database.Database, sql: string): Database.Statement {
+  // A statement belongs to one database: a test standing in for a second
+  // machine (machine-scope.ts) never shares the cache.
+  if (machineDb.getStore()) return db.prepare(sql);
   const key = sql;
   let stmt = stmtCache.get(key);
   if (!stmt) {
