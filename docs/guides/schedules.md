@@ -79,6 +79,8 @@ process runs schedules (it holds a lease in the database); a dev server runs
 none unless `AGENTOS_SCHEDULES=on`, and `AGENTOS_SCHEDULES=off` stops them in
 production.
 
+A project can name a command that has to say yes before a run ([ask before acting](https://github.com/saadnvd1/agent-os/blob/main/docs/reference/project-config.md#ask-before-acting)). While it says no, a recurring run is skipped and a one-off waits.
+
 ## Recipes
 
 A recipe is a saved brief: a project, a kind (a **task**, which ends in a PR

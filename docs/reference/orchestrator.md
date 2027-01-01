@@ -361,6 +361,10 @@ reset` yourself in a terminal on the machine: it refuses inside an
 
 The owner is named from one setting, `owner.name` (Settings → Setup & health, `lib/owner.ts`): their name in agent text and chat, "the owner" for agents and "you" in the UI until it is set. `lib/owner-name-guard.test.ts` fails if a person's name is written into a user-visible string.
 
+## Held by before_acting
+
+When a project's [`before_acting`](project-config.md#ask-before-acting) command says no, `sign_off`, `done` and `start_now` answer "Held" with the reason (untrusted text), armed PRs stay armed, and `sessions` lists the project. One event says the hold started and one that it ended; nothing is counted toward the loop guard.
+
 ## Analyst loop
 
 A running task can be put on a loop (Loop button on its row, or `aos loop <task> start`). After the coding agent finishes a turn and goes quiet, the watcher runs one cycle: AgentOS snapshots the worktree (a commit-tree of the working files, so the coder's index is untouched), runs the base branch's typecheck and test commands on it, and gives a read-only analyst the diff, the compacted results and the acceptance checklist. The analyst marks each criterion with a citation (a test name, a changed file and line, the typecheck, or a CI check); AgentOS checks the citation against the real run before it counts, and nothing is met while the run is red. The analyst's next instruction waits a short countdown (Edit, Send now, Hold or Skip) and goes to the coder as a chat prompt, or typed into a terminal.

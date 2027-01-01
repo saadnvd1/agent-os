@@ -25,6 +25,8 @@ import { getProject } from "../projects";
 import { isRemoteHost } from "../hosts";
 import { liveClaim } from "../claims/store";
 import { isPaused } from "../orchestrator/pause";
+import { askToAct, heldText, requireGo } from "../before-acting/askProject";
+import { wentAhead } from "../before-acting/holds";
 import { BrakeRefused, recordStart } from "../orchestrator/brakes";
 import { discardQueuedHeld, queuedLabel } from "./queue-held";
 import { DEFAULT_PRIORITY, isPriority, type Priority } from "./schedule-types";
@@ -76,7 +78,11 @@ export { tickOnce, tickQueue, tickQueueSoon } from "./queue-tick";
 // Queues the task when it can't start now: it has an `after`, or its
 // workspace is at its limit (or already has a line waiting for a slot).
 // Null means start it as usual.
-export function queueIfNeeded(req: QueueRequest): QueuedTaskView | null {
+export function queueIfNeeded(
+  req: QueueRequest,
+  // Its project said no, so it waits in line even with a free slot.
+  projectHeld = false
+): QueuedTaskView | null {
   const project = getProject(req.projectId);
   if (!project) throw new Error("Pick a project");
   const workspaceId = project.workspace_id ?? null;
@@ -136,7 +142,7 @@ export function queueIfNeeded(req: QueueRequest): QueuedTaskView | null {
     !req.planOnly &&
     !!req.originWorkspaceId &&
     loadHeldStart(project.id, req.prompt, setting);
-  if (!waits && !full && !loaded) return null;
+  if (!waits && !full && !loaded && !projectHeld) return null;
   if (!req.prompt.trim()) throw new Error("Describe the task");
   const id = randomUUID();
   // The row and the piece claim stand or fall together.
@@ -189,7 +195,12 @@ export async function startOrQueue<T>(
   req: QueueRequest,
   start: () => Promise<T>
 ): Promise<{ queued: QueuedTaskView } | { started: T }> {
-  const queued = queueIfNeeded(req);
+  // Asked first: nothing may run between the queue decision and the slot
+  // it reserves. Only for starts no person is making right now.
+  const held =
+    req.originWorkspaceId &&
+    (await askToAct({ projectId: req.projectId, what: "a task start" }));
+  const queued = queueIfNeeded(req, !!held);
   if (queued) return { queued };
   const workspaceId = workspaceOf(req.projectId);
   // A plan-only start never holds a slot, as its queue row doesn't.
@@ -219,12 +230,18 @@ export function requeueFailed(id: string): boolean {
 // A person's "start now": past the limit, its `after` and (for a task a
 // person queued) Pause. The orchestrator's queued tasks still pass its
 // brakes; a refusal is thrown.
-export async function startQueuedNow(id: string): Promise<StartOutcome> {
+export async function startQueuedNow(
+  id: string,
+  goAhead = false
+): Promise<StartOutcome> {
   requeueFailed(id);
   const r = row(id);
   if (!r || r.status !== "queued")
     throw new Error("That task isn't waiting in the queue");
-  return startRow(r, { force: true });
+  const ask = { projectId: r.project_id, what: "a start now", fresh: true };
+  if (goAhead) wentAhead(r.project_id, "a start now");
+  else await requireGo(ask);
+  return startRow(r, { force: true, goAhead: true });
 }
 
 // The orchestrator's start now: past the limit and `after`, never past
@@ -267,6 +284,12 @@ export async function startQueuedForOrchestrator(
     )
   )
     return held("it needs a Mac, and this machine isn't one");
+  const said = await askToAct({
+    projectId: r.project_id,
+    what: "a start now",
+    fresh: true,
+  });
+  if (said) return held(heldText(said));
   try {
     const outcome = await startRow(r, { force: true, brakeAs: workspaceId });
     if (outcome === "started") return { ...base, outcome, text: "" };

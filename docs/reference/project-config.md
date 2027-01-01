@@ -193,3 +193,35 @@ aos sim logs --last 2m     # the app's recent log
 - **Optional.** No merge, review or release check reads simulator state.
   Screenshots are written outside the worktree, and the brief tells the task
   not to put them in commits or PR bodies unless they belong there.
+
+## Ask before acting
+
+```json
+{ "before_acting": { "run": ["tools/may-act"], "files": ["tools"] } }
+```
+
+AgentOS runs the command before it merges, starts queued work or runs a schedule for the project. Exit 0 goes ahead. Anything else, no answer in 15 seconds, or a command that can't run holds the action, and the first line it printed is the reason.
+
+| Key     | Meaning                                                                                                             |
+| ------- | ------------------------------------------------------------------------------------------------------------------- |
+| `run`   | The command and its arguments, never a shell line. The first item is a file in the repository.                      |
+| `files` | Every file or folder the command needs. Default: the command itself. At most 50 files and 1 MB.                     |
+| `for`   | `"project"` (default), or `"workspace"` to answer for every project in the workspace and for schedules without one. |
+
+**Where it comes from.** The setting and `files` are read from origin's default branch, never from a branch, a worktree or an uncommitted edit, and copied into a temporary folder for each run. A file not listed in `files` isn't there. AgentOS fetches that branch at most every 5 minutes, and always right before a merge. A repository whose first `before_acting` was just merged is covered once something fetches it.
+
+**What the command gets.** `PATH`, `HOME`, `USER`, `LOGNAME`, `LANG`, `LC_ALL` and `TMPDIR`; no AgentOS variables, keys, tokens or ssh agent, and nothing about the PR or task. If it talks to your git host, use an https remote with a stored sign-in.
+
+**What it doesn't protect against.** With `HOME` the command can read anything your user can, and it has the network: it is not a sandbox. Programs on the machine and files it opens by absolute path aren't pinned. A process already running as your user could move the git ref.
+
+**While it says no:**
+
+- Armed PRs stay armed and aren't judged, reviewed or counted; they merge after a yes if their gates still pass.
+- `sign_off` and `done` refuse with "Held"; call them again later.
+- Queued tasks wait in line, and starts by an agent join the queue.
+- A recurring schedule skips that run and records why. A one-off runs later.
+- In the app, Sign off & merge, Start now and Run now show the reason and let you go ahead, which is also how you merge a fix for a broken command.
+
+AgentOS asks again every minute. The orchestrator gets one event when a hold starts and one when it ends.
+
+Not asked: starting a new task or recipe yourself, resuming or continuing work that already started, and merges made outside AgentOS (on GitHub, or `gh` in a shell).

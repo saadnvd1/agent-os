@@ -19,6 +19,7 @@ import {
 import { DEFAULT_PRIORITY } from "./schedule-types";
 import { LOCAL, recordAutoStart } from "../load/machines";
 import { autoHold } from "./hold-checks";
+import { askToAct } from "../before-acting/askProject";
 import type { Placement } from "./placement";
 import type { StartVia } from "./starter";
 import { limitOf, patch, runningIn, sessionOf, startingIn } from "./queue-rows";
@@ -58,6 +59,8 @@ export interface StartOpts {
   heavy?: boolean;
   // Pass this workspace's brakes even for a row no orchestrator queued.
   brakeAs?: string;
+  // A person started it, having been told of the project's "no" if any.
+  goAhead?: boolean;
 }
 
 export async function startRow(
@@ -81,6 +84,19 @@ export async function startRow(
         "Not started: its project left the orchestrator's workspace or this machine",
     });
     return "failed";
+  }
+  if (!opts.goAhead) {
+    const said = await askToAct({
+      projectId: r.project_id,
+      what: "a queued start",
+    });
+    if (said) {
+      patch(r.id, {
+        note: `Held: ${said.name} says no (${said.reason})`,
+        wait_code: "project",
+      });
+      return "held";
+    }
   }
   if (!opts.force) {
     const held = autoHold(workspaceId, !!r.plan_only, r.agent_type);

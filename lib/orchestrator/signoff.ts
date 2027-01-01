@@ -9,6 +9,7 @@
  * it off or drops it.
  */
 
+import { commandFiles } from "../before-acting/holds";
 import { MERGED_AS, type MergeMethod } from "../tasks/merge-policy";
 import { prFor } from "../tasks/session";
 import { codeReviewGate, signOffTask } from "../tasks";
@@ -239,7 +240,9 @@ export async function gateVerdict(
 
   const base = await fetchRefs(repo, work.refs);
   const files = await changedFiles(repo, base, sha);
-  const sensitive = mergeApprovalsOn() ? sensitiveFiles(files) : [];
+  const sensitive = mergeApprovalsOn()
+    ? [...sensitiveFiles(files), ...commandFiles(repo, files)]
+    : [];
   if (mergeApprovalsSetting() && noApprovalsOn()) {
     const held = sensitiveFiles(files);
     if (held.length)

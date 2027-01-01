@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { withGoAhead } from "../held/goAhead";
 import type { ScheduleInput, ScheduleRun, ScheduleView } from "@/lib/schedules";
 import type { RunResult } from "@/lib/schedules/run";
 import { sessionKeys } from "../sessions/keys";
@@ -87,7 +88,16 @@ export function useArchiveSchedule() {
 }
 
 export function useRunSchedule() {
-  return useScheduleMutation((id: string) =>
-    call<{ run: RunResult }>(`/api/schedules/${id}/run`, "POST", {})
-  );
+  return useScheduleMutation(async (id: string) => {
+    const res = await withGoAhead((goAhead) =>
+      fetch(`/api/schedules/${id}/run`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ goAhead }),
+      })
+    );
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Request failed");
+    return data as { run: RunResult };
+  });
 }

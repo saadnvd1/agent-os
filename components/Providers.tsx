@@ -1,5 +1,6 @@
 "use client";
 
+import { HeldDialog } from "@/components/ui/HeldDialog";
 import { useState, useEffect } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider as NextThemesProvider, useTheme } from "next-themes";
@@ -45,6 +46,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
           <TooltipProvider delayDuration={200}>
             {children}
             <HoverTip />
+            <HeldDialog />
           </TooltipProvider>
         </ThemeClassHandler>
       </NextThemesProvider>

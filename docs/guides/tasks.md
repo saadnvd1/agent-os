@@ -172,6 +172,10 @@ step. `scope_change` on a queued task records the change on its brief at
 once. Removing it from the queue discards its held messages. The queue view,
 `aos queue` and the orchestrator's queue summary show how many are held.
 
+## Held by the project
+
+A project can name a command that AgentOS asks before it merges or starts queued work ([ask before acting](https://github.com/saadnvd1/agent-os/blob/main/docs/reference/project-config.md#ask-before-acting)). While it says no, the task shows "Held" and why. Sign off & merge and Start now still let you go ahead.
+
 ## Linked machines
 
 A task can run on a linked machine. That machine's AgentOS schedules and runs

@@ -12,6 +12,7 @@
 
 import { hasUiEvidence } from "../tasks/ui-change";
 import { MERGED_AS, mergePolicy } from "../tasks/merge-policy";
+import { requireGo } from "../before-acting/askProject";
 import { mergePR } from "../tasks/merge-pr";
 import { attributionIn, codeReviewGate } from "../tasks/code-review";
 import { run } from "../tasks/gh";
@@ -145,6 +146,7 @@ export async function signOffExternal(
       slug: ext.slug,
       method,
       head: verdict.sha,
+      before: { projectId: ext.project.id, workspaceId },
     });
   } catch (error) {
     if (verdict.approval && !(await mergedNow(ext)))
@@ -210,16 +212,23 @@ export async function signOffTarget(
         "A direct merge needs Orchestrator full access (Settings → Workspaces); merge through the gates"
       );
     if (!opts.reason?.trim()) throw new Error("A direct merge needs a reason");
-    return signOffDirect(
-      workspaceId,
-      await gateTarget(workspaceId, ref),
-      opts.reason
-    );
   }
-  const t = await gateTarget(workspaceId, ref);
-  return t.kind === "external"
-    ? signOffExternal(workspaceId, t.pr)
-    : signOff(workspaceId, t.task.id);
+  // Asked before any gate is judged: a held merge starts no review, counts
+  // nothing and raises no ask.
+  const target = await gateTarget(workspaceId, ref);
+  await requireGo({
+    projectId:
+      target.kind === "external"
+        ? target.pr.project.id
+        : target.task.project_id,
+    workspaceId,
+    what: "a sign_off",
+    fresh: true,
+  });
+  if (opts.direct) return signOffDirect(workspaceId, target, opts.reason!);
+  return target.kind === "external"
+    ? signOffExternal(workspaceId, target.pr)
+    : signOff(workspaceId, target.task.id);
 }
 
 // Orchestrator full access: merge now at the PR's current head, skipping the
@@ -243,6 +252,7 @@ async function signOffDirect(
       slug: pr.slug,
       method,
       head: pr.pr.head,
+      before: { projectId: pr.project.id, workspaceId },
     });
     resolveAsks(workspaceId, pr.id, `${pr.name} merged directly`);
     addNote(

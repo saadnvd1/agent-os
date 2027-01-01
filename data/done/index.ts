@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { heldMessage } from "../held/goAhead";
 import type { DoneOutcome } from "@/lib/done";
 import type { BulkResult, PreviewRow } from "@/lib/done/bulk";
 import type { ArchivedView } from "@/lib/done/archive";
@@ -15,7 +16,10 @@ export const archivedKeys = {
 
 async function json<T>(res: Response): Promise<T> {
   const data = await res.json();
-  if (!res.ok) throw new Error(data.error || "Request failed");
+  if (!res.ok)
+    throw new Error(
+      data.held ? heldMessage(data.held) : data.error || "Request failed"
+    );
   return data;
 }
 

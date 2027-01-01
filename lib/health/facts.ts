@@ -4,6 +4,7 @@
  * model or a process listing, because it runs every minute.
  */
 
+import { heldFor } from "../before-acting/holds";
 import { db } from "../db";
 import { itemsOfKind } from "../chat/store";
 import { taskOutputTail } from "../chat/task-output";
@@ -60,18 +61,23 @@ function machines(now: number): MachineFact[] {
 }
 
 function queue(): QueueFact[] {
-  return listQueue()
-    .filter((q) => q.status === "queued")
-    .map((q) => ({
-      id: q.id,
-      name: q.name,
-      projectId: q.projectId,
-      workspaceId: q.workspaceId,
-      createdAt: sqliteMs(q.createdAt),
-      heldBy:
-        q.note ??
-        (q.after ? `waiting for ${q.after}` : "waiting for a free slot"),
-    }));
+  return (
+    listQueue()
+      // Held by its project's before_acting command: waiting, not stuck.
+      .filter(
+        (q) => q.status === "queued" && !heldFor(q.projectId, q.workspaceId)
+      )
+      .map((q) => ({
+        id: q.id,
+        name: q.name,
+        projectId: q.projectId,
+        workspaceId: q.workspaceId,
+        createdAt: sqliteMs(q.createdAt),
+        heldBy:
+          q.note ??
+          (q.after ? `waiting for ${q.after}` : "waiting for a free slot"),
+      }))
+  );
 }
 
 // Background jobs still running in a chat whose agent is alive, that have
@@ -134,7 +140,7 @@ function armed(): ArmedFact[] {
   return (
     db
       .prepare(
-        `SELECT s.id, s.name, s.merge_armed_at, s.pr_number, p.workspace_id
+        `SELECT s.id, s.name, s.merge_armed_at, s.pr_number, s.project_id, p.workspace_id
          FROM session_rows s LEFT JOIN projects p ON p.id = s.project_id
          WHERE s.merge_armed_at IS NOT NULL AND s.archived_at IS NULL
            AND COALESCE(s.task_status, 'running') = 'running'`
@@ -144,15 +150,18 @@ function armed(): ArmedFact[] {
       name: string;
       merge_armed_at: string;
       pr_number: number | null;
+      project_id: string | null;
       workspace_id: string | null;
     }[]
-  ).map((r) => ({
-    sessionId: r.id,
-    name: r.name,
-    workspaceId: r.workspace_id,
-    armedAt: sqliteMs(r.merge_armed_at),
-    prNumber: r.pr_number,
-  }));
+  )
+    .filter((r) => !heldFor(r.project_id, r.workspace_id))
+    .map((r) => ({
+      sessionId: r.id,
+      name: r.name,
+      workspaceId: r.workspace_id,
+      armedAt: sqliteMs(r.merge_armed_at),
+      prNumber: r.pr_number,
+    }));
 }
 
 export function gatherFacts(now: number, c: HealthConfig): HealthFacts {

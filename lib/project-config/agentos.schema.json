@@ -5,6 +5,36 @@
     "$schema": {
       "type": "string"
     },
+    "before_acting": {
+      "type": "object",
+      "properties": {
+        "run": {
+          "minItems": 1,
+          "maxItems": 10,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "files": {
+          "minItems": 1,
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(?![/~\\\\])(?!(.*[/\\\\])?\\.\\.([/\\\\]|$)).+$"
+          }
+        },
+        "for": {
+          "type": "string",
+          "enum": ["project", "workspace"]
+        }
+      },
+      "required": ["run"],
+      "additionalProperties": false
+    },
     "ports": {
       "type": "object",
       "propertyNames": {

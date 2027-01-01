@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { withGoAhead } from "../held/goAhead";
 import type { TaskView } from "@/lib/tasks";
 import type { QueuedTaskView } from "@/lib/tasks/queue";
 import type { Priority } from "@/lib/tasks/schedule-types";
@@ -67,7 +68,15 @@ export function useCreateTask() {
 
 export function useSignOffTask() {
   return useTaskMutation(async (id: string) =>
-    json(await fetch(`/api/tasks/${id}/merge`, { method: "POST" }))
+    json(
+      await withGoAhead((goAhead) =>
+        fetch(`/api/tasks/${id}/merge`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ goAhead }),
+        })
+      )
+    )
   );
 }
 

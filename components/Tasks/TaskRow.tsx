@@ -9,6 +9,7 @@ import {
   SquareTerminal,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Notice } from "@/components/ui/notice";
 import type { TaskView } from "@/lib/tasks";
 import { isFinished } from "@/lib/tasks/state";
 import { useArmTask, useDropTask, useSignOffTask } from "@/data/tasks";
@@ -80,6 +81,12 @@ export function TaskRow({ task }: { task: TaskView }) {
         </p>
       )}
 
+      {live && task.projectHold && (
+        <Notice tone="warning" className="p-2 text-xs">
+          <p className="line-clamp-3 break-words">Held: {task.projectHold}</p>
+        </Notice>
+      )}
+
       {live && (
         <div className="flex flex-wrap items-center gap-2">
           <Button
@@ -144,12 +151,17 @@ export function TaskRow({ task }: { task: TaskView }) {
               onClick={() => arm.mutate({ id: task.id, armed: !task.armed })}
             >
               <GitMerge className="h-3.5 w-3.5" />
-              {task.armed ? "Armed" : "Arm merge"}
+              {!task.armed
+                ? "Arm merge"
+                : task.projectHold
+                  ? "Armed · held"
+                  : "Armed"}
             </Button>
           )}
           {task.state === "review" && (
             <Button
               size="sm"
+              className="h-11 md:h-8"
               disabled={signOff.isPending}
               onClick={() => signOff.mutate(task.id)}
             >

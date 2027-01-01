@@ -5,6 +5,7 @@
  * method and the repository setting. It never retries with another method.
  */
 
+import { requireGo } from "../before-acting/askProject";
 import { run } from "./gh";
 import {
   MERGE_FLAG,
@@ -22,6 +23,13 @@ export interface MergeRequest {
   head?: string;
   // owner/repo, when the PR isn't the checkout's own repository's.
   slug?: string;
+  // Who is asked first (lib/before-acting). Required, so no merge path can
+  // leave it out. `goAhead`: a person saw the "no" and merged anyway.
+  before: {
+    projectId: string | null;
+    workspaceId?: string | null;
+    goAhead?: boolean;
+  };
 }
 
 export interface RepoMergeMethods {
@@ -80,6 +88,8 @@ const sounds = (text: string) =>
   /merg[\w ]{0,20}(are|is) (not allowed|disabled)|merge method/i.test(text);
 
 export async function mergePR(req: MergeRequest): Promise<void> {
+  if (!req.before.goAhead)
+    await requireGo({ ...req.before, what: "a merge", final: true });
   try {
     await run(
       "gh",

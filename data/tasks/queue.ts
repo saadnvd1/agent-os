@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { withGoAhead } from "../held/goAhead";
 import type { QueuedTaskView, StartOutcome } from "@/lib/tasks/queue";
 import {
   priorityRequest,
@@ -36,8 +37,11 @@ export function useQueueAction() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, action }: { id: string; action: QueueAction }) => {
-      const { url, init } = queueRequest(id, action);
-      return json<{ outcome?: StartOutcome }>(await fetch(url, init));
+      const send = (goAhead: boolean) => {
+        const { url, init } = queueRequest(id, action, goAhead);
+        return fetch(url, init);
+      };
+      return json<{ outcome?: StartOutcome }>(await withGoAhead(send));
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: taskKeys.all });

@@ -17,6 +17,7 @@ import { localView, machineCapabilities } from "../load/machines";
 import { DEFAULT_PRIORITY, type Priority } from "./schedule-types";
 import { machineHolds, holdReason, type Hold } from "./holds";
 import { heavyNeeds, meetsNeeds, needsOf, type Need } from "./placement";
+import { queueHold } from "../before-acting/askProject";
 import { expandHome } from "./session";
 import { afterLabel, afterMet, hasFinished } from "./queue-rows";
 import type { QueueRow } from "./queue-types";
@@ -28,7 +29,8 @@ import type { PauseBy } from "./schedule-types";
 export function autoHolds(
   workspaceId: string | null,
   planOnly = false,
-  agentType: string | null = null
+  agentType: string | null = null,
+  projectId: string | null = null
 ): Hold[] {
   const out: Hold[] = [];
   if (workspaceId && isPaused(workspaceId))
@@ -36,6 +38,8 @@ export function autoHolds(
       code: "orch_paused",
       text: "Waiting: the orchestrator is paused",
     });
+  const said = projectId ? queueHold(projectId, workspaceId) : null;
+  if (said) out.push({ code: "project", text: said });
   const claude = (agentType ?? "claude") === "claude";
   const off = claude ? accountOffReason(workspaceId) : null;
   if (off) out.push({ code: "account", text: `Waiting: ${off}` });
@@ -53,8 +57,10 @@ export function autoHolds(
 export const autoHold = (
   workspaceId: string | null,
   planOnly = false,
-  agentType: string | null = null
-): Hold | null => autoHolds(workspaceId, planOnly, agentType)[0] ?? null;
+  agentType: string | null = null,
+  projectId: string | null = null
+): Hold | null =>
+  autoHolds(workspaceId, planOnly, agentType, projectId)[0] ?? null;
 
 // `after X`: the task it waits on hasn't finished.
 export function afterHold(r: QueueRow): Hold | null {

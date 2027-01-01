@@ -568,6 +568,16 @@
         "anchor": "accounts-on-linked-machines"
       },
       "added": "2026-12-31"
+    },
+    {
+      "id": "project-before-acting",
+      "title": "Let a project say when not to act",
+      "body": "Name a command in the project's settings file, and AgentOS asks it before merging, starting queued work or running schedules.",
+      "guide": {
+        "file": "tasks",
+        "anchor": "held-by-the-project"
+      },
+      "added": "2027-01-01"
     }
   ]
 }

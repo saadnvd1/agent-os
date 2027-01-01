@@ -157,8 +157,36 @@ export const mergeSettings = z.strictObject({
 
 const alias = z.string().regex(/^[a-z0-9-]+$/, "must be [a-z0-9-]");
 
+// The command AgentOS asks before it merges, starts or schedules anything for
+// the project (lib/before-acting). An argv list, never a shell line.
+const inside = (file: string, entry: string) =>
+  file === entry || file.startsWith(`${entry.replace(/\/+$/, "")}/`);
+export const beforeActingSettings = z
+  .strictObject({
+    run: z.array(z.string().min(1).max(500)).min(1).max(10),
+    files: z.array(projectPath).min(1).max(20).optional(),
+    for: z.enum(["project", "workspace"]).optional(),
+  })
+  .superRefine((value, ctx) => {
+    const command = value.run[0].replace(/^\.\//, "");
+    if (!projectPath.safeParse(command).success)
+      return ctx.addIssue({
+        code: "custom",
+        path: ["run", 0],
+        message: "must be a file inside the repository",
+      });
+    const files = value.files?.map((f) => f.replace(/^\.\//, ""));
+    if (files && !files.some((f) => inside(command, f)))
+      ctx.addIssue({
+        code: "custom",
+        path: ["files"],
+        message: `must include ${command}`,
+      });
+  });
+
 const shape = {
   $schema: z.string().optional(),
+  before_acting: beforeActingSettings.optional(),
   ports: z.record(envName, port).optional(),
   env: z.record(projectEnvName, z.string()).optional(),
   setup: z.array(z.string().min(1)).optional(),

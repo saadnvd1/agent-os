@@ -5,6 +5,9 @@
  * orchestrator pauses the workspace's schedules too.
  */
 
+import { requireGo } from "../before-acting/askProject";
+import { wentAhead } from "../before-acting/holds";
+import { scheduleAsk } from "./held";
 import { getProject } from "../projects";
 import { resolveSession } from "../bus";
 import {
@@ -163,11 +166,20 @@ export function scheduleHistory(id: string, limit = 50): ScheduleRun[] {
 // uses up its only run.
 export async function runNow(
   id: string,
-  deps: RunDeps = realDeps
+  deps: RunDeps = realDeps,
+  // A person saw the project's "no" and ran it anyway.
+  goAhead = false
 ): Promise<RunResult> {
   const schedule = getSchedule(id);
   if (!schedule || schedule.archived_at) throw new Error("Schedule not found");
-  const result = await runSlot(schedule, Date.now(), "manual", deps);
+  // Asked before a slot is claimed, so a "no" leaves no run behind.
+  const ask = scheduleAsk(schedule);
+  if (goAhead) wentAhead(ask.projectId, "a schedule run", ask.workspaceId);
+  else if (deps.held) await requireGo(ask);
+  const result = await runSlot(schedule, Date.now(), "manual", {
+    ...deps,
+    held: undefined,
+  });
   if (!result)
     throw new Error(
       schedule.run_at != null
